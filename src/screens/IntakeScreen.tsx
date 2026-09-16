@@ -13,6 +13,7 @@ import {
   type PublicQuestion,
   type UploadedFile,
 } from "@/lib/intake-public";
+import { fillTemplate, filledText, type Piece, type TemplateContext } from "@/lib/template-fields";
 import { SignaturePad } from "@/components/signature-pad";
 import { Button, Card, ErrorNote } from "@/components/ui";
 
@@ -113,6 +114,17 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
   // enables with nothing to click.
   const asked = intake.questions.filter((q) => isVisible(q, values));
 
+  // The documents to sign are filled from these as the client types, so the
+  // text beside the checkbox is always the text being agreed to.
+  const template: TemplateContext = {
+    questions: intake.questions,
+    answers: values,
+    clientName: intake.client_name,
+    lawyerName: intake.lawyer_name,
+    today: new Date(),
+  };
+  const documentOf = (q: PublicQuestion) => fillTemplate(q.body ?? "", template);
+
   const missing = asked.filter((q) => {
     if (!q.required) return false;
     // A document is answered either by attaching it or by saying why it is not
@@ -121,7 +133,13 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
       return (files[q.id] ?? []).length === 0 && !fileStatus[q.id];
     }
     if (q.type === "signature") return (files[q.id] ?? []).length === 0;
+    // Agreed to a version of the document that has since changed — an answer
+    // it quotes was edited — is not agreed to this one.
+    if (q.type === "consent") return values[q.id] !== filledText(documentOf(q));
     const v = values[q.id];
+    // The firm calls on this number. A few digits typed to get past the field
+    // would open a card nobody can reach.
+    if (q.fills === "phone" && typeof v === "string" && v.replace(/\D/g, "").length < 9) return true;
     return v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
   });
 
@@ -156,7 +174,12 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
             // Recorded as the text they agreed to, not as "true". A year from
             // now the wording may have changed, and the question is what this
             // client accepted.
-            return { question_id: q.id, text: v === "agreed" ? q.body : null };
+            // And with its brackets filled: what the client read was their
+            // own name and parcel, so that is what they accepted.
+            return {
+              question_id: q.id,
+              text: v === filledText(documentOf(q)) ? (v as string) : null,
+            };
           default:
             return { question_id: q.id, text: (v as string) ?? null };
         }
@@ -182,7 +205,9 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
         <span className="text-sm font-bold tracking-tight text-brand">LEXA</span>
         <h1 className="mt-1 text-2xl font-bold">{intake.form_name}</h1>
         <p className="mt-1 text-sm text-ink-soft">
-          {intake.client_name} · {intake.org_name}
+          {/* Sent before there was a client, there is no name yet — the answers
+              below are where it comes from. */}
+          {intake.client_name ? `${intake.client_name} · ${intake.org_name}` : intake.org_name}
         </p>
         {intake.is_return ? (
           // Somebody who came back holding one piece of paper should be told
@@ -208,6 +233,18 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
                 files={files[q.id] ?? []}
                 fileStatus={fileStatus[q.id]}
                 token={token}
+                document={q.type === "consent" ? documentOf(q) : null}
+                pendingIn={(questionId) => {
+                  // A field waits on a question only while the client can see
+                  // it; one hidden by its condition will never be answered.
+                  const target = asked.find((x) => x.id === questionId);
+                  if (!target) return null;
+                  const v = values[questionId];
+                  const empty =
+                    v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+                  return empty ? target : null;
+                }}
+                onJump={jumpToQuestion}
                 onValue={(v) => setValues((s) => ({ ...s, [q.id]: v }))}
                 onFiles={(f) => {
                   clear();
@@ -313,6 +350,9 @@ function Question({
   files,
   fileStatus,
   token,
+  document,
+  pendingIn,
+  onJump,
   onValue,
   onFiles,
   onFileStatus,
@@ -323,6 +363,11 @@ function Question({
   files: UploadedFile[];
   fileStatus: FileStatus | undefined;
   token: string;
+  /** A consent question's text with its brackets filled in so far. */
+  document: Piece[] | null;
+  /** The visible, unanswered question a field is still waiting on, if any. */
+  pendingIn: (questionId: string) => PublicQuestion | null;
+  onJump: (questionId: string) => void;
   onValue: (v: unknown) => void;
   onFiles: (f: UploadedFile[]) => void;
   onFileStatus: (s: FileStatus) => void;
@@ -483,19 +528,72 @@ function Question({
         </div>
       );
 
-    case "consent":
+    case "consent": {
+      const pieces = document ?? [];
+      const text = filledText(pieces);
+      // Fields the client can still fill further up the form. Agreeing before
+      // they are filled would be signing a document with holes in it, so the
+      // box waits — and says exactly which answers it is waiting for.
+      const waiting = new Map<string, PublicQuestion>();
+      for (const p of pieces) {
+        if (p.kind !== "field" || !p.questionId) continue;
+        const target = pendingIn(p.questionId);
+        if (target) waiting.set(target.id, target);
+      }
+      const agreed = value === text;
+      const stale = typeof value === "string" && !agreed;
       return (
         <div>
           {/* The declaration itself, not a link to it. Somebody agreeing to
               something has to be able to read it without leaving the page. */}
           <p className="mb-2 whitespace-pre-wrap rounded-md bg-ground p-3 text-sm leading-relaxed">
-            {q.body}
+            {pieces.map((p, i) =>
+              p.kind === "text" ? (
+                <span key={i}>{p.text}</span>
+              ) : p.value !== null ? (
+                // Marked, so the client can check their own details at a glance.
+                <strong key={i} className="rounded bg-brand/10 px-1 font-semibold text-ink">
+                  {p.value}
+                </strong>
+              ) : (
+                <span key={i} className="rounded border border-dashed border-rule px-1 text-muted">
+                  [{p.token}]
+                </span>
+              ),
+            )}
           </p>
+
+          {waiting.size > 0 && (
+            <p className="mb-2 text-xs text-muted">
+              המסמך יושלם מהתשובות שלך. לפני האישור, ענה על:{" "}
+              {[...waiting.values()].map((t, i) => (
+                <span key={t.id}>
+                  {i > 0 && ", "}
+                  <button
+                    type="button"
+                    onClick={() => onJump(t.id)}
+                    className="underline underline-offset-2 hover:text-ink-soft"
+                  >
+                    {t.label}
+                  </button>
+                </span>
+              ))}
+            </p>
+          )}
+          {stale && (
+            <p className="mb-2 text-xs text-danger">
+              הפרטים במסמך השתנו מאז שאישרת. קרא שוב ואשר את הנוסח המעודכן.
+            </p>
+          )}
+
           <label className="flex items-start gap-2.5 text-sm font-semibold">
             <input
               type="checkbox"
-              checked={value === "agreed"}
-              onChange={(e) => onValue(e.target.checked ? "agreed" : null)}
+              checked={agreed}
+              disabled={waiting.size > 0}
+              // Kept as the exact wording on screen, so a later change to an
+              // answer the document quotes un-ticks it.
+              onChange={(e) => onValue(e.target.checked ? text : null)}
               className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-brand,#0e6e6e)]"
             />
             <span>
@@ -505,6 +603,7 @@ function Question({
           </label>
         </div>
       );
+    }
 
     case "file":
       return (
@@ -608,7 +707,20 @@ function Question({
         <div>
           {label}
           <input
-            type="text"
+            // The right keyboard on a phone: digits for a number to call or an
+            // identity number, the @ key for an address.
+            type={q.fills === "phone" ? "tel" : q.fills === "email" ? "email" : "text"}
+            inputMode={q.fills === "national_id" ? "numeric" : undefined}
+            autoComplete={
+              q.fills === "name"
+                ? "name"
+                : q.fills === "phone"
+                  ? "tel"
+                  : q.fills === "email"
+                    ? "email"
+                    : undefined
+            }
+            dir={q.fills === "phone" || q.fills === "email" ? "ltr" : undefined}
             value={(value as string) ?? ""}
             onChange={(e) => onValue(e.target.value)}
             className={box}

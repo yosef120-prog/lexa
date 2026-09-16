@@ -1,4 +1,4 @@
-import type { QuestionType } from "@/lib/intake";
+import type { ClientField, QuestionType } from "@/lib/intake";
 
 /**
  * Questionnaires a firm can start from.
@@ -18,6 +18,8 @@ export type TemplateQuestion = {
   /** 1-based index into the same list — the position the parent will be given. */
   dependsOn?: number;
   dependsValue?: string;
+  /** The detail about the client this answer is. */
+  fills?: ClientField;
 };
 
 export type Template = {
@@ -187,11 +189,11 @@ const FIRST_MEETING: Template = {
   intro: "כמה פרטים ומסמכים לפני הפגישה הראשונה. אפשר למלא מהטלפון.",
   note: "שאלון כללי לפתיחת תיק בכל תחום.",
   questions: [
-    { type: "text", label: "שם מלא כפי שמופיע בתעודת הזהות", required: true },
-    { type: "text", label: "מספר תעודת זהות", required: true },
+    { type: "text", label: "שם מלא כפי שמופיע בתעודת הזהות", required: true, fills: "name" },
+    { type: "text", label: "מספר תעודת זהות", required: true, fills: "national_id" },
     { type: "text", label: "כתובת מלאה", required: true },
-    { type: "text", label: "טלפון", required: true },
-    { type: "text", label: "אימייל", required: false },
+    { type: "text", label: "טלפון נייד", required: true, fills: "phone" },
+    { type: "text", label: "אימייל", required: false, fills: "email" },
     { type: "file", label: "צילום תעודת זהות", help: "אפשר לצלם מהטלפון", required: true },
     { type: "long_text", label: "ספר בקצרה במה מדובר", required: true },
     { type: "yes_no", label: "האם יש הליך משפטי תלוי ועומד בעניין הזה?", required: true },

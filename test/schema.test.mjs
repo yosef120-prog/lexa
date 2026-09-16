@@ -1539,12 +1539,21 @@ check("and carries the questions", intakePeek.questions.length, 2);
 
 // The whole of what an outsider learns. If a column is ever added to the
 // return type, this fails and somebody has to think about it.
+// Thought about when two were added: whether the link was sent to nobody, and
+// the sender's name, which the power of attorney prints anyway. The client's
+// identity number was considered and left out — a forwarded link would show it
+// to whoever received it.
 check("and nothing else at all", Object.keys(intakePeek).sort(), [
-  // is_return says whether the client is coming back for outstanding
-  // documents. It tells them nothing about the firm, which is the property
-  // this check exists to hold.
-  "client_name", "form_name", "intro", "is_return", "org_name", "questions",
-  "reason", "valid",
+  "client_name",
+  "form_name",
+  "intro",
+  "is_new_client",
+  "is_return",
+  "lawyer_name",
+  "org_name",
+  "questions",
+  "reason",
+  "valid",
 ]);
 
 const opened = await asUser(UID_A, async () =>
@@ -2759,6 +2768,179 @@ await asUser(UID_A, async () => {
   }
 });
 check("as is an order that leaves questions out", partial, "refused");
+
+console.log("\nschema · a questionnaire sent before there is a client\n");
+
+// A form that cannot say who answered it cannot be sent to nobody: the answers
+// would come back with no card to land on and no way to find one.
+let leadUnnamed = "";
+await asUser(UID_A, async () => {
+  try {
+    await db.query(`insert into public.client_intakes (org_id, form_id) values ('${orgA}', '${intakeForm}')`);
+    leadUnnamed = "allowed";
+  } catch (e) {
+    leadUnnamed = e.message.includes("FORM_CANNOT_OPEN_CLIENT") ? "refused" : e.message;
+  }
+});
+check("a form that does not ask who you are cannot go out to nobody", leadUnnamed, "refused");
+
+const leadForm = await asUser(UID_A, async () =>
+  (await db.query(`
+    insert into public.intake_forms (org_id, name, created_by)
+    values ('${orgA}', 'פנייה חדשה', '${UID_A}') returning id
+  `)).rows[0].id,
+);
+const leadQ = {};
+for (const [key, pos, type, label, fills] of [
+  ["name", 1, "text", "שם מלא", "name"],
+  ["phone", 2, "text", "טלפון נייד", "phone"],
+  ["id", 3, "text", "מספר תעודת זהות", "national_id"],
+  ["doc", 4, "file", "צילום תעודת זהות", null],
+]) {
+  leadQ[key] = await asUser(UID_A, async () =>
+    (await db.query(`
+      insert into public.intake_questions (org_id, form_id, position, type, label, fills, required)
+      values ('${orgA}', '${leadForm}', ${pos}, '${type}', '${label}',
+              ${fills ? `'${fills}'` : "null"}, false)
+      returning id
+    `)).rows[0].id,
+  );
+}
+
+const newLead = async () =>
+  asUser(UID_A, async () =>
+    (await db.query(`
+      insert into public.client_intakes (org_id, form_id) values ('${orgA}', '${leadForm}')
+      returning token
+    `)).rows[0].token,
+  );
+
+const leadAnswer = (token, { name, phone, id }) =>
+  asAnon(async () => {
+    const items = [
+      name !== undefined && { question_id: leadQ.name, text: name },
+      phone !== undefined && { question_id: leadQ.phone, text: phone },
+      id !== undefined && { question_id: leadQ.id, text: id },
+      {
+        question_id: leadQ.doc,
+        json: [{ path: `${token}/tz`, filename: "tz.jpg", mime: "image/jpeg", size: 10 }],
+      },
+    ].filter(Boolean);
+    await db.query(`select public.submit_intake('${token}', $1::jsonb)`, [JSON.stringify(items)]);
+  });
+
+const leadAfter = (token) =>
+  db
+    .query(`
+      select i.client_id, i.client_resolution, c.name, c.phone, c.national_id,
+             k.hit_count, k.performed_by, k.results
+      from public.client_intakes i
+      left join public.clients c on c.id = i.client_id
+      left join public.conflict_checks k on k.id = i.conflict_check_id
+      where i.token = '${token}'
+    `)
+    .then((r) => r.rows[0]);
+
+const lead1 = await newLead();
+
+const leadView = await asAnon(async () =>
+  (await db.query(`select * from public.open_intake('${lead1}')`)).rows[0],
+);
+check("the link knows it was sent to nobody", leadView.is_new_client, true);
+// Marked optional in the builder, but they are how the client is found. A
+// client who skips them sends answers nobody can put anywhere.
+const leadRequired = Object.fromEntries(leadView.questions.map((q) => [q.fills ?? q.label, q.required]));
+check("so the name is required whatever the builder says", leadRequired.name, true);
+check("and so is the phone", leadRequired.phone, true);
+check("while the identity number stays as the firm set it", leadRequired.national_id, false);
+
+await leadAnswer(lead1, { name: "דנה ישראלי", phone: "052-777 8888", id: "345678901" });
+const leadOpened = await leadAfter(lead1);
+check("a client nobody had heard of is opened from the answers", leadOpened.client_resolution, "created");
+check("under the name they gave", leadOpened.name, "דנה ישראלי");
+check("with the phone to call them on", leadOpened.phone, "052-777 8888");
+check("and their identity number", leadOpened.national_id, "345678901");
+
+const leadDoc = (
+  await db.query(`select client_id from public.documents where storage_path = '${lead1}/tz'`)
+).rows[0];
+// The files are written after the client is settled, so they land on a card
+// rather than on nothing.
+check("and what they sent lands on that card", leadDoc.client_id, leadOpened.client_id);
+
+// The conflict check a client opened by hand gets, kept whatever it found.
+check("a conflict check was run before the card was opened", leadOpened.hit_count, 0);
+check("recorded as nobody's — the client ran it by answering", leadOpened.performed_by, null);
+
+// The same person again, from a different phone. The identity number is the
+// person, so this is the same card — and the phone already on it stays.
+const lead2 = await newLead();
+await leadAnswer(lead2, { name: "דנה ישראלי", phone: "054-000 1111", id: "345678901" });
+const leadAgain = await leadAfter(lead2);
+check("the same identity number finds the same client", leadAgain.client_id, leadOpened.client_id);
+check("and says that is how", leadAgain.client_resolution, "national_id");
+check("without overwriting what the card already said", leadAgain.phone, "052-777 8888");
+
+// No identity number, but the same phone and the same name, typed differently.
+const lead3 = await newLead();
+await leadAnswer(lead3, { name: "  דנה  ישראלי ", phone: "+972527778888" });
+const leadByPhone = await leadAfter(lead3);
+check("the same phone and name find the same client", leadByPhone.client_id, leadOpened.client_id);
+check("and say that is how", leadByPhone.client_resolution, "phone");
+
+// The same phone and a different name: a husband, a daughter, a flatmate. A
+// firm that files a husband's documents on his wife's card has a
+// confidentiality problem, not a duplicate.
+const lead4 = await newLead();
+await leadAnswer(lead4, { name: "משה ישראלי", phone: "0527778888" });
+const leadHousehold = await leadAfter(lead4);
+check("a shared phone alone does not merge two people", leadHousehold.client_resolution, "created");
+check("so they get their own card", leadHousehold.client_id !== leadOpened.client_id, true);
+
+// Somebody the firm acts against.
+await asUser(UID_A, async () => {
+  await db.query(`
+    insert into public.matter_parties (org_id, matter_id, side, name, national_id)
+    values ('${orgA}', '${matterA2Id}', 'opposing', 'אבנר גולן', '222333444')
+  `);
+});
+const lead5 = await newLead();
+await leadAnswer(lead5, { name: "אבנר גולן", phone: "0501234567", id: "222-333-444" });
+const leadConflicted = await leadAfter(lead5);
+check("somebody the firm acts against is flagged by the check", leadConflicted.hit_count >= 1, true);
+check(
+  "as the other side of a matter",
+  leadConflicted.results.some((h) => h.source === "party_opposing" && h.matched_on === "national_id"),
+  true,
+);
+
+// Nothing to call them on: refused, rather than opening a card nobody can use.
+const lead6 = await newLead();
+let leadNoPhone = "";
+try {
+  await leadAnswer(lead6, { name: "בלי טלפון" });
+  leadNoPhone = "allowed";
+} catch (e) {
+  leadNoPhone = e.message.includes("MISSING_CLIENT_DETAILS") ? "refused" : e.message;
+}
+check("answers without a phone do not open a client", leadNoPhone, "refused");
+
+// An intake could name any client id at all, and what came back would be filed
+// against a card in another firm.
+let leadForeignClient = "";
+await asUser(UID_A, async () => {
+  try {
+    await db.query(`
+      insert into public.client_intakes (org_id, client_id, form_id)
+      values ('${orgA}', '${clientB}', '${leadForm}')
+    `);
+    leadForeignClient = "allowed";
+  } catch (e) {
+    leadForeignClient = e.message.includes("NOT_FOUND") ? "refused" : e.message;
+  }
+});
+check("an intake cannot point at another firm's client", leadForeignClient, "refused");
+
 
 console.log(`\n${checks - failures}/${checks} checks passed\n`);
 

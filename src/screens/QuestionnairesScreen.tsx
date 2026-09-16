@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/lib/auth";
 import {
+  CLIENT_FIELD_LABEL,
   INTAKE_STATUS_LABEL,
   intakeLink,
+  leadReadiness,
   listAllIntakes,
+  listForms,
   listOutstandingDocuments,
+  listQuestions,
   markIntakeReviewed,
   revokeIntake,
+  sendLeadIntake,
+  type ClientField,
+  type IntakeForm,
   type IntakeOverview,
   type IntakeStatus,
 } from "@/lib/intake";
+import { intakeMessage, toWhatsAppNumber, whatsAppLink } from "@/lib/whatsapp";
 import { IntakeBuilder } from "@/components/intake-builder";
-import { Card, ErrorNote } from "@/components/ui";
+import { Button, Card, ErrorNote } from "@/components/ui";
 
 const STATUS_LOOK: Record<IntakeStatus, string> = {
   sent: "bg-ground text-ink-soft",
@@ -86,9 +95,12 @@ export function QuestionnairesScreen({ onOpenClient }: { onOpenClient: (id: stri
 
       {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
 
+      <LeadSend onSent={reload} />
+
       {!loading && intakes.length === 0 && (
         <Card className="mb-5 text-sm text-ink-soft">
-          עוד לא נשלח שאלון. שולחים אחד מכרטיס הלקוח, והוא נוחת כאן.
+          עוד לא נשלח שאלון. שולחים אחד מכרטיס הלקוח, או מכאן למי שעוד אינו לקוח — והוא נוחת
+          כאן.
         </Card>
       )}
 
@@ -163,7 +175,7 @@ function Row({
           >
             {INTAKE_STATUS_LABEL[intake.status]}
           </span>
-          {intake.client && (
+          {intake.client ? (
             <button
               type="button"
               onClick={() => onOpenClient(intake.client!.id)}
@@ -171,6 +183,9 @@ function Row({
             >
               {intake.client.name}
             </button>
+          ) : (
+            // Nobody to name yet: the card is opened from the answers.
+            <span className="truncate text-sm font-semibold text-ink-soft">לקוח חדש</span>
           )}
           <span className="truncate text-xs text-muted">{intake.form?.name}</span>
         </div>
@@ -215,6 +230,27 @@ function Row({
           ` · הוגש ${new Date(intake.submitted_at).toLocaleDateString("he-IL")}`}
         {live && ` · ${daysLeft > 0 ? `תקף עוד ${daysLeft} ימים` : "פג"}`}
       </span>
+
+      {intake.client_resolution && (
+        <span className="text-xs text-ink-soft">
+          {RESOLUTION_LABEL[intake.client_resolution]}
+        </span>
+      )}
+
+      {/* A client the firm may already act against, opened by filling in a
+          form. Said on the row, because nobody opened this card by hand and
+          so nobody has looked at the check. */}
+      {intake.conflict && intake.conflict.hit_count > 0 && intake.client && (
+        <button
+          type="button"
+          onClick={() => onOpenClient(intake.client!.id)}
+          className="rounded-md bg-danger/10 p-2.5 text-start text-xs font-semibold text-danger"
+        >
+          בדיקת ניגוד עניינים מצאה{" "}
+          {intake.conflict.hit_count === 1 ? "התאמה אחת" : `${intake.conflict.hit_count} התאמות`} לשם
+          או למספר הזהות שנמסרו. בדוק לפני שמתחילים לטפל.
+        </button>
+      )}
 
       {intake.status === "partial" && documents.length > 0 && (
         <div className="rounded-md bg-warning/10 p-2.5">
@@ -273,5 +309,193 @@ function CopyLink({ link }: { link: string }) {
         {copied ? "הועתק" : "העתק"}
       </button>
     </div>
+  );
+}
+
+const RESOLUTION_LABEL: Record<NonNullable<IntakeOverview["client_resolution"]>, string> = {
+  created: "נפתח כרטיס לקוח חדש מהתשובות",
+  national_id: "שויך ללקוח קיים — לפי מספר הזהות",
+  phone: "שויך ללקוח קיים — לפי הטלפון והשם",
+};
+
+/**
+ * A questionnaire for somebody who is not a client yet.
+ *
+ * Somebody calls about selling their flat. Rather than typing their details
+ * into a card while they spell their name, the firm sends the form, and the
+ * answers open the card — or find the one already here.
+ */
+function LeadSend({ onSent }: { onSent: () => Promise<void> }) {
+  const { membership } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [forms, setForms] = useState<Array<IntakeForm & { lacking: ClientField[] }>>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [sending, setSending] = useState<string | null>(null);
+  const [link, setLink] = useState<{ url: string; formName: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    (async () => {
+      try {
+        const all = await listForms();
+        // Asked for each form here so a form that cannot go out says why
+        // before anybody clicks it, rather than refusing afterwards.
+        const withReadiness = await Promise.all(
+          all.map(async (f) => ({ ...f, lacking: leadReadiness(await listQuestions(f.id)) })),
+        );
+        setForms(withReadiness);
+        setLoaded(true);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+  }, [open]);
+
+  async function send(form: IntakeForm) {
+    if (!membership) return;
+    setSending(form.id);
+    setError(null);
+    try {
+      const intake = await sendLeadIntake(membership.org_id, form.id);
+      setLink({ url: intakeLink(intake.token), formName: form.name });
+      await onSent();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSending(null);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className="mb-5">
+        <Button onClick={() => setOpen(true)}>שלח שאלון למי שעוד אינו לקוח</Button>
+      </div>
+    );
+  }
+
+  const number = toWhatsAppNumber(phone);
+  const message = link
+    ? intakeMessage({
+        clientName: "",
+        firmName: membership?.org_name ?? "",
+        formName: link.formName,
+        link: link.url,
+      })
+    : "";
+
+  return (
+    <Card className="mb-5 flex flex-col gap-3">
+      <div>
+        <h2 className="font-bold">שאלון למי שעוד אינו לקוח</h2>
+        <p className="mt-1 text-sm text-ink-soft">
+          כשהשאלון חוזר, המערכת מחפשת לקוח עם אותו מספר זהות, או אותו טלפון ושם. אם יש — התשובות
+          והמסמכים נוחתים בכרטיס שלו. אם אין — נפתח כרטיס לקוח חדש, אחרי בדיקת ניגוד עניינים.
+        </p>
+      </div>
+
+      {error && <ErrorNote>{error}</ErrorNote>}
+
+      {link ? (
+        <div className="flex flex-col gap-2 rounded-md bg-brand/5 p-3">
+          <p className="text-sm font-semibold">הקישור מוכן</p>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-semibold text-ink-soft">
+              טלפון לשליחה בוואטסאפ (לא חובה, לא נשמר)
+            </span>
+            <input
+              type="tel"
+              dir="ltr"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="050-0000000"
+              className="rounded-md border border-rule bg-surface px-3 py-2 text-base outline-none
+                         focus:border-brand focus:ring-2 focus:ring-brand/20"
+            />
+          </label>
+          <a
+            href={whatsAppLink(number, message)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-[#25D366]
+                       px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95"
+          >
+            שלח בוואטסאפ
+          </a>
+          {!number && (
+            <p className="text-xs text-muted">
+              בלי מספר, וואטסאפ ייפתח עם ההודעה מוכנה ויבקש לבחור נמען.
+            </p>
+          )}
+          <CopyLink link={link.url} />
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setLink(null);
+                setPhone("");
+              }}
+              className="text-xs text-brand underline underline-offset-2"
+            >
+              שלח לעוד מישהו
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLink(null);
+                setPhone("");
+                setOpen(false);
+              }}
+              className="text-xs text-ink-soft underline underline-offset-2"
+            >
+              סגור
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {forms.length === 0 && (
+            <p className="text-sm text-muted">
+              {loaded ? "עוד לא הוגדר שאלון. צור אחד למטה." : "טוען שאלונים..."}
+            </p>
+          )}
+          {/* One link per person. Unlike a client card, there is nobody to hang
+              an existing link off, so every click is a new one. */}
+          {forms.map((f) => (
+            <div
+              key={f.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-ground p-3"
+            >
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-semibold">{f.name}</span>
+                {f.lacking.length > 0 && (
+                  <span className="text-xs text-muted">
+                    חסרה שאלה שמסומנת{" "}
+                    {f.lacking.map((x) => `״${CLIENT_FIELD_LABEL[x]}״`).join(" ו")} — סמן אותה
+                    בעריכת השאלון למטה.
+                  </span>
+                )}
+              </div>
+              <Button
+                onClick={() => send(f)}
+                disabled={sending !== null || f.lacking.length > 0}
+                className="shrink-0"
+              >
+                {sending === f.id ? "יוצר..." : "צור קישור"}
+              </Button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="self-start text-xs text-ink-soft underline underline-offset-2"
+          >
+            ביטול
+          </button>
+        </div>
+      )}
+    </Card>
   );
 }

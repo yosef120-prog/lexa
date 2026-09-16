@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from "react";
 import {
+  CLIENT_FIELD_LABEL,
   QUESTION_TYPE_LABEL,
+  type ClientField,
   type IntakeQuestion,
   type QuestionType,
 } from "@/lib/intake";
+import { describeFields, type FieldSource } from "@/lib/template-fields";
 import { Button, ErrorNote, Field } from "@/components/ui";
 
 export type QuestionDraft = {
@@ -15,6 +18,7 @@ export type QuestionDraft = {
   options: string[];
   depends_on_question_id: string | null;
   depends_on_value: string | null;
+  fills: ClientField | null;
 };
 
 export function draftFrom(q: IntakeQuestion): QuestionDraft {
@@ -27,6 +31,7 @@ export function draftFrom(q: IntakeQuestion): QuestionDraft {
     options: q.options ?? [],
     depends_on_question_id: q.depends_on_question_id,
     depends_on_value: q.depends_on_value,
+    fills: q.fills,
   };
 }
 
@@ -39,6 +44,7 @@ export const EMPTY_DRAFT: QuestionDraft = {
   options: [],
   depends_on_question_id: null,
   depends_on_value: null,
+  fills: null,
 };
 
 /**
@@ -83,6 +89,11 @@ export function QuestionEditor({
   const canBeParent = earlier.filter(
     (q) => q.type === "yes_no" || q.type === "single_choice" || q.type === "multi_choice",
   );
+
+  // Brackets in a document to sign, and what each will be filled from. Worked
+  // out while typing, so a bracket nothing can fill is caught here rather than
+  // by a client reading "[חלקה]" in their power of attorney.
+  const fields = draft.type === "consent" ? describeFields(draft.body, earlier) : [];
 
   const parentValues =
     parent?.type === "yes_no" ? ["yes", "no"] : (parent?.options ?? []);
@@ -150,7 +161,50 @@ export function QuestionEditor({
             className={`${box} resize-y font-normal leading-relaxed`}
           />
           <span className="text-xs text-muted">
-            שורה ריקה מפרידה בין פסקאות, בדיוק כפי שזה ייראה ללקוח.
+            שורה ריקה מפרידה בין פסקאות, בדיוק כפי שזה ייראה ללקוח. מה שכתוב בסוגריים מרובעים
+            יתמלא לבד — למשל [שם הלקוחות ומספר זהות], [שם העו״ד], [גוש], [חלקה], [dd/mm/yyyy].
+          </span>
+          {fields.length > 0 && (
+            <ul className="flex flex-col gap-1 rounded-md bg-surface p-2 text-xs">
+              {fields.map((f) => {
+                const how = fieldExplanation(f.source, f.questionId, earlier);
+                return (
+                  <li key={f.token} className="flex flex-wrap items-baseline gap-x-1.5">
+                    <span className="font-mono font-semibold">[{f.token}]</span>
+                    <span className={how.ok ? "text-muted" : "font-semibold text-danger"}>
+                      ← {how.text}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </label>
+      )}
+
+      {/* Only a short text answer is a detail that can go on a client card. */}
+      {draft.type === "text" && (
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold">התשובה היא פרט של הלקוח</span>
+          <select
+            value={draft.fills ?? ""}
+            onChange={(e) => set("fills", (e.target.value || null) as ClientField | null)}
+            className={box}
+          >
+            <option value="">לא</option>
+            {(Object.keys(CLIENT_FIELD_LABEL) as ClientField[]).map((f) => {
+              const taken = earlier.find((q) => q.fills === f);
+              return (
+                <option key={f} value={f} disabled={Boolean(taken)}>
+                  {CLIENT_FIELD_LABEL[f]}
+                  {taken ? ` (כבר מסומן בשאלה ״${taken.label}״)` : ""}
+                </option>
+              );
+            })}
+          </select>
+          <span className="text-xs text-muted">
+            כך המערכת מזהה מי ענה: שאלון שנשלח למי שעוד אינו לקוח פותח לו כרטיס מהשם והטלפון, או
+            מוצא את הכרטיס הקיים. וגם ממלא את הפרט הזה במסמכים לחתימה.
           </span>
         </label>
       )}
@@ -256,4 +310,56 @@ export function QuestionEditor({
       </div>
     </form>
   );
+}
+
+/** What a bracket will be filled with, said the way the firm would check it. */
+function fieldExplanation(
+  source: FieldSource,
+  questionId: string | undefined,
+  others: IntakeQuestion[],
+): { text: string; ok: boolean } {
+  const marked = (f: ClientField) => others.find((q) => q.fills === f);
+  const fromAnswer = (f: ClientField, what: string) => {
+    const q = marked(f);
+    return q
+      ? { text: `${what}, מהתשובה ל״${q.label}״`, ok: true }
+      : {
+          text: `${what} — אין בשאלון שאלה שמסומנת ״${CLIENT_FIELD_LABEL[f]}״, ולכן יישאר ריק`,
+          ok: false,
+        };
+  };
+  switch (source) {
+    case "date":
+      return { text: "תאריך היום שבו הלקוח מאשר", ok: true };
+    case "lawyer":
+      return { text: "שם עורך הדין ששלח את הקישור, כפי שמופיע בפרופיל שלו", ok: true };
+    case "client_name":
+      return marked("name")
+        ? fromAnswer("name", "שם הלקוח")
+        : { text: "שם הלקוח מכרטיס הלקוח", ok: true };
+    case "client_name_and_id": {
+      const id = marked("national_id");
+      return id
+        ? { text: `שם הלקוח ומספר הזהות מהתשובה ל״${id.label}״`, ok: true }
+        : {
+            text: "שם הלקוח יתמלא, אבל אין בשאלון שאלה שמסומנת ״מספר זהות״ — המספר יישאר ריק",
+            ok: false,
+          };
+    }
+    case "client_id":
+      return fromAnswer("national_id", "מספר הזהות");
+    case "phone":
+      return fromAnswer("phone", "הטלפון");
+    case "email":
+      return fromAnswer("email", "האימייל");
+    case "answer": {
+      const q = others.find((x) => x.id === questionId);
+      return { text: `התשובה לשאלה ״${q?.label ?? ""}״`, ok: true };
+    }
+    default:
+      return {
+        text: "לא נמצאה שאלה בשם הזה. הוסף לשאלון שאלה שנקראת כך, או שנה את מה שבסוגריים",
+        ok: false,
+      };
+  }
 }

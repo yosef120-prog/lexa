@@ -77,5 +77,12 @@ check(
 );
 check("the text is encoded", whatsAppLink(null, "a b").includes("a%20b"), true);
 
+// Sent to somebody who is not a client yet, whose name nobody has typed.
+check(
+  "with no name it greets without a stray comma",
+  intakeMessage({ clientName: "", firmName: "משרד", formName: "פנייה", link: "https://x" }).startsWith("שלום,\n"),
+  true,
+);
+
 console.log(`\n${checks - failures}/${checks} checks passed\n`);
 process.exit(failures === 0 ? 0 : 1);

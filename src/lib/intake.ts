@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { describeDbError } from "@/lib/errors";
 
 /**
@@ -34,6 +35,16 @@ export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
   signature: "חתימה",
 };
 
+/** A detail about the client that a short-text answer supplies. */
+export type ClientField = "name" | "phone" | "national_id" | "email";
+
+export const CLIENT_FIELD_LABEL: Record<ClientField, string> = {
+  name: "שם מלא",
+  phone: "טלפון נייד",
+  national_id: "מספר זהות",
+  email: "אימייל",
+};
+
 export type IntakeQuestion = {
   id: string;
   position: number;
@@ -47,6 +58,12 @@ export type IntakeQuestion = {
   /** Show this only when that question was answered with depends_on_value. */
   depends_on_question_id: string | null;
   depends_on_value: string | null;
+  /**
+   * Which detail about the client this answer is. How a questionnaire sent to
+   * nobody finds or opens its client, and how "[שם הלקוחות]" in a document to
+   * sign gets filled.
+   */
+  fills: ClientField | null;
 };
 
 export type IntakeForm = {
@@ -76,6 +93,11 @@ export type ClientIntake = {
   opened_at: string | null;
   submitted_at: string | null;
   created_at: string;
+  /**
+   * For one sent before there was a client: how its answers found their card —
+   * opened new, or matched to somebody already here and by what.
+   */
+  client_resolution: "created" | "national_id" | "phone" | null;
   form: { id: string; name: string } | null;
 };
 
@@ -107,7 +129,9 @@ export async function listForms(): Promise<IntakeForm[]> {
 export async function listQuestions(formId: string): Promise<IntakeQuestion[]> {
   const { data, error } = await supabase
     .from("intake_questions")
-    .select("id, position, type, label, help, body, required, options, depends_on_question_id, depends_on_value")
+    .select(
+      "id, position, type, label, help, body, required, options, depends_on_question_id, depends_on_value, fills",
+    )
     .eq("form_id", formId)
     .order("position", { ascending: true });
   if (error) throw new Error(describeDbError(error));
@@ -134,6 +158,7 @@ export async function addQuestion(input: {
   body?: string;
   required: boolean;
   options: string[];
+  fills?: ClientField | null;
   // Returns the new id, because a condition has to point at a question that
   // does not exist until this call has run.
 }): Promise<string> {
@@ -148,15 +173,11 @@ export async function addQuestion(input: {
     body: input.type === "consent" ? input.body?.trim() || null : null,
     required: input.required,
     options: needsOptions ? input.options.filter((o) => o.trim()) : null,
+    fills: input.type === "text" ? (input.fills ?? null) : null,
   })
     .select("id")
     .single();
-  if (error) {
-    if (error.message.includes("intake_choice_has_options")) {
-      throw new Error("שאלת בחירה צריכה לפחות אפשרות אחת.");
-    }
-    throw new Error(describeDbError(error));
-  }
+  if (error) throw new Error(describeQuestionError(error));
   return data.id;
 }
 
@@ -172,6 +193,7 @@ export async function updateQuestion(
     options: string[];
     depends_on_question_id: string | null;
     depends_on_value: string | null;
+    fills: ClientField | null;
   },
 ): Promise<void> {
   const needsOptions = patch.type === "single_choice" || patch.type === "multi_choice";
@@ -186,14 +208,25 @@ export async function updateQuestion(
       options: needsOptions ? patch.options.filter((o) => o.trim()) : null,
       depends_on_question_id: patch.depends_on_question_id,
       depends_on_value: patch.depends_on_question_id ? patch.depends_on_value : null,
+      fills: patch.type === "text" ? patch.fills : null,
     })
     .eq("id", id);
-  if (error) {
-    if (error.message.includes("intake_choice_has_options")) {
-      throw new Error("שאלת בחירה צריכה לפחות אפשרות אחת.");
-    }
-    throw new Error(describeDbError(error));
+  if (error) throw new Error(describeQuestionError(error));
+}
+
+function describeQuestionError(error: PostgrestError): string {
+  if (error.message.includes("intake_choice_has_options")) {
+    return "שאלת בחירה צריכה לפחות אפשרות אחת.";
   }
+  // Two questions both claiming to be the client's phone would leave the
+  // database guessing which one to call.
+  if (error.message.includes("intake_questions_one_per_field")) {
+    return "כבר יש בשאלון שאלה אחרת שמסומנת כך. בטל את הסימון שם קודם.";
+  }
+  if (error.message.includes("intake_fills_is_short_text")) {
+    return "רק שאלת טקסט קצר יכולה למלא פרט של הלקוח.";
+  }
+  return describeDbError(error);
 }
 
 /**
@@ -273,7 +306,7 @@ export async function removeQuestion(id: string): Promise<void> {
 export async function listClientIntakes(clientId: string): Promise<ClientIntake[]> {
   const { data, error } = await supabase
     .from("client_intakes")
-    .select("id, token, status, expires_at, opened_at, submitted_at, created_at, form:intake_forms(id, name)")
+    .select(INTAKE_COLUMNS)
     .eq("client_id", clientId)
     .order("created_at", { ascending: false });
   if (error) throw new Error(describeDbError(error));
@@ -287,7 +320,7 @@ export async function listClientIntakes(clientId: string): Promise<ClientIntake[
 }
 
 const INTAKE_COLUMNS =
-  "id, token, status, expires_at, opened_at, submitted_at, created_at, form:intake_forms(id, name)";
+  "id, token, status, expires_at, opened_at, submitted_at, created_at, client_resolution, form:intake_forms(id, name)";
 
 export type SentIntake = { intake: ClientIntake; reused: boolean };
 
@@ -328,6 +361,38 @@ export async function sendIntake(
   return { intake: shapeIntake(data), reused: false };
 }
 
+/**
+ * A questionnaire for somebody who is not a client yet.
+ *
+ * Always a new link: there is nobody to find an existing one for. The answers
+ * open the client card — or find the one already here — when they come back,
+ * which is why the form has to ask for a name and a phone.
+ */
+export async function sendLeadIntake(orgId: string, formId: string): Promise<ClientIntake> {
+  const { data, error } = await supabase
+    .from("client_intakes")
+    .insert({ org_id: orgId, form_id: formId })
+    .select(INTAKE_COLUMNS)
+    .single();
+  if (error) {
+    if (error.message.includes("FORM_CANNOT_OPEN_CLIENT")) {
+      throw new Error(
+        "כדי לשלוח שאלון למי שעדיין אינו לקוח, השאלון צריך לשאול שם מלא וטלפון נייד — " +
+          "בשאלות טקסט קצר שמסומנות כך ושאינן תלויות בתשובה אחרת. סמן אותן בעריכת השאלון.",
+      );
+    }
+    throw new Error(describeDbError(error));
+  }
+  return shapeIntake(data);
+}
+
+/** Whether a form can go out before there is a client, and if not, what it lacks. */
+export function leadReadiness(questions: IntakeQuestion[]): ClientField[] {
+  const asked = (f: ClientField) =>
+    questions.some((q) => q.fills === f && q.type === "text" && !q.depends_on_question_id);
+  return (["name", "phone"] as const).filter((f) => !asked(f));
+}
+
 function shapeIntake(row: unknown): ClientIntake {
   const f = (row as Record<string, unknown>).form;
   return {
@@ -352,6 +417,8 @@ export async function revokeIntake(id: string): Promise<void> {
 
 export type IntakeOverview = ClientIntake & {
   client: { id: string; name: string } | null;
+  /** What the check run before opening the client found, when one was run. */
+  conflict: { hit_count: number } | null;
 };
 
 /**
@@ -364,7 +431,7 @@ export async function listAllIntakes(): Promise<IntakeOverview[]> {
   const { data, error } = await supabase
     .from("client_intakes")
     .select(
-      "id, token, status, expires_at, opened_at, submitted_at, created_at, client:clients(id, name), form:intake_forms(id, name)",
+      "id, token, status, expires_at, opened_at, submitted_at, created_at, client_resolution, client:clients(id, name), form:intake_forms(id, name), conflict:conflict_checks(hit_count)",
     )
     .order("created_at", { ascending: false })
     .limit(100);
@@ -377,6 +444,7 @@ export async function listAllIntakes(): Promise<IntakeOverview[]> {
     ...(row as unknown as IntakeOverview),
     client: one((row as Record<string, unknown>).client),
     form: one((row as Record<string, unknown>).form),
+    conflict: one((row as Record<string, unknown>).conflict),
   }));
 }
 

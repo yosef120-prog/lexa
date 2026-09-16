@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth";
 import {
   addQuestion,
+  CLIENT_FIELD_LABEL,
   createForm,
+  leadReadiness,
   listForms,
   listQuestions,
   QUESTION_TYPE_LABEL,
@@ -23,6 +25,7 @@ import {
   type QuestionDraft,
 } from "@/components/question-editor";
 import { TEMPLATES, type Template } from "@/lib/intake-templates";
+import { describeFields } from "@/lib/template-fields";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 
 export function IntakeBuilder() {
@@ -87,6 +90,7 @@ export function IntakeBuilder() {
             body: q.body,
             required: q.required,
             options: q.options ?? [],
+            fills: q.fills ?? null,
           }),
         );
       }
@@ -101,6 +105,7 @@ export function IntakeBuilder() {
           options: q.options ?? [],
           depends_on_question_id: created[q.dependsOn - 1],
           depends_on_value: q.dependsValue ?? null,
+          fills: q.fills ?? null,
         });
       }
 
@@ -176,6 +181,8 @@ export function IntakeBuilder() {
             chosen?.intro && <p className="text-xs text-muted">{chosen.intro}</p>
           )}
 
+          {chosen && questions.length > 0 && <LeadReadiness questions={questions} />}
+
 
           {/* Numbered by what a client is actually asked in order. A question
               that hangs off another is not a step of its own — it is part of
@@ -219,6 +226,7 @@ export function IntakeBuilder() {
                       number={numbering[i]}
                       all={questions}
                       formId={selected ?? ""}
+                      orgId={membership?.org_id ?? ""}
                       onEdit={() => {
                         setEditingId(q.id);
                         setAdding(false);
@@ -255,6 +263,7 @@ export function IntakeBuilder() {
                               body: d.body,
                               required: d.required,
                               options: d.options,
+                              fills: d.fills,
                             });
                             await updateQuestion(id, d);
 
@@ -295,6 +304,7 @@ export function IntakeBuilder() {
                   body: d.body,
                   required: d.required,
                   options: d.options,
+                  fills: d.fills,
                 });
                 // The condition goes in a second call rather than as another
                 // argument to addQuestion: one way to express it, not two.
@@ -354,6 +364,7 @@ function QuestionRow({
   number,
   all,
   formId,
+  orgId,
   onEdit,
   onAddChild,
   onChanged,
@@ -366,11 +377,56 @@ function QuestionRow({
   onEdit: () => void;
   /** The form these questions belong to, which reordering is scoped by. */
   formId: string;
+  orgId: string;
   /** Offered only on a question that has answers to hang one off. */
   onAddChild: () => void;
   onChanged: () => Promise<void>;
 }) {
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [addingFor, setAddingFor] = useState<string | null>(null);
+
+  // Brackets in a document to sign that no question answers. Said on the list,
+  // not only inside the editor, because the question that would have answered
+  // it can be removed or renamed long after the document was written.
+  const unfilled =
+    q.type === "consent" && q.body
+      ? describeFields(q.body, all.filter((x) => x.id !== q.id)).filter(
+          (f) => f.source === "unknown",
+        )
+      : [];
+
+  /**
+   * Adds the question a bracket is waiting for, just above the document, so
+   * the client answers it before reading the text it fills. Above the whole
+   * family when the document hangs off another question, so it cannot land
+   * between a parent and its children.
+   */
+  async function addQuestionFor(token: string) {
+    setAddingFor(token);
+    setRemoveError(null);
+    try {
+      const id = await addQuestion({
+        org_id: orgId,
+        form_id: formId,
+        position: all.length + 1,
+        type: "text",
+        label: token,
+        required: true,
+        options: [],
+      });
+      const anchorId = q.depends_on_question_id ?? q.id;
+      const rest = all.filter((x) => x.id !== id);
+      const at = rest.findIndex((x) => x.id === anchorId);
+      const added = { ...q, id, depends_on_question_id: null } as IntakeQuestion;
+      const ordered = [...rest.slice(0, at), added, ...rest.slice(at)];
+      await reorderQuestions(formId, ordered);
+      await onChanged();
+    } catch (e) {
+      setRemoveError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAddingFor(null);
+    }
+  }
 
   const parent = all.find((p) => p.id === q.depends_on_question_id);
   const children = all.filter((c) => c.depends_on_question_id === q.id);
@@ -446,6 +502,28 @@ function QuestionRow({
             )}
           </span>
           {q.help && <span className="text-xs text-muted">{q.help}</span>}
+          {q.fills && (
+            <span className="text-xs font-semibold text-brand">
+              מזהה את הלקוח: {CLIENT_FIELD_LABEL[q.fills]}
+            </span>
+          )}
+          {unfilled.length > 0 && (
+            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 rounded bg-danger/10 px-1.5 py-1 text-xs text-danger">
+              <span className="font-semibold">אין שאלה שממלאת את:</span>
+              {unfilled.map((f) => (
+                <button
+                  key={f.token}
+                  type="button"
+                  disabled={addingFor !== null}
+                  onClick={() => addQuestionFor(f.token)}
+                  title={`הוסף שאלה ״${f.token}״ לפני המסמך`}
+                  className="rounded bg-surface px-1.5 py-0.5 font-semibold underline-offset-2 hover:underline disabled:opacity-50"
+                >
+                  {addingFor === f.token ? "מוסיף..." : `+ [${f.token}]`}
+                </button>
+              ))}
+            </span>
+          )}
           {conditionIsDangling && (
             <span className="mt-0.5 rounded bg-danger/10 px-1.5 py-0.5 text-xs font-semibold text-danger">
               התנאי מצביע על תשובה שכבר לא קיימת בשאלה שמעליה, ולכן השאלה הזו לא תוצג לאף אחד.
@@ -617,5 +695,29 @@ function FormDetails({
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Whether this questionnaire can go to somebody who is not a client yet.
+ *
+ * Said in the builder, where it can be fixed, rather than only as a refusal on
+ * the screen where somebody is trying to send it.
+ */
+function LeadReadiness({ questions }: { questions: IntakeQuestion[] }) {
+  const lacking = leadReadiness(questions);
+  if (lacking.length === 0) {
+    return (
+      <p className="rounded-md bg-brand/5 px-3 py-2 text-xs text-ink-soft">
+        אפשר לשלוח את השאלון הזה גם למי שעוד אינו לקוח — כשיחזור, ייפתח לו כרטיס לקוח מהשם והטלפון
+        (או יימצא הכרטיס הקיים).
+      </p>
+    );
+  }
+  return (
+    <p className="rounded-md bg-ground px-3 py-2 text-xs text-muted">
+      כדי לשלוח את השאלון הזה גם למי שעוד אינו לקוח, סמן בעריכה שאלת טקסט קצר כ״
+      {lacking.map((f) => CLIENT_FIELD_LABEL[f]).join("״ ושאלה כ״")}״ (שאינן תלויות בתשובה אחרת).
+    </p>
   );
 }

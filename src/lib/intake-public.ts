@@ -27,6 +27,8 @@ export type PublicQuestion = {
   options: string[] | null;
   depends_on_question_id: string | null;
   depends_on_value: string | null;
+  /** What this answer tells the firm about who the client is, if anything. */
+  fills: "name" | "phone" | "national_id" | "email" | null;
 };
 
 /**
@@ -54,6 +56,13 @@ export type PublicIntake = {
   questions: PublicQuestion[];
   /** True when this is a return visit for documents left outstanding. */
   is_return: boolean;
+  /**
+   * Sent before there was a client. The answers open the card, so there is no
+   * name to greet anyone by until they give one.
+   */
+  is_new_client: boolean;
+  /** Whoever sent the link, for "[שם העו"ד]" in a document to sign. */
+  lawyer_name: string | null;
 };
 
 /** What a client can say about a document that is not attached. */
@@ -66,6 +75,9 @@ const TROUBLE: Record<string, string> = {
   EXPIRED: "הקישור פג. בקש מהמשרד קישור חדש.",
   FILE_OUTSIDE_INTAKE: "אחד הקבצים לא נשמר כראוי. רענן את הדף ונסה שוב.",
   UNKNOWN_QUESTION: "משהו בטופס לא תואם. רענן את הדף ונסה שוב.",
+  // The form checks these before sending; this is the database saying the same
+  // thing to a browser that skipped the check.
+  MISSING_CLIENT_DETAILS: "כדי שהמשרד יוכל לחזור אליך, מלא שם מלא ומספר טלפון.",
 };
 
 export function describeTrouble(reason: string | null | undefined): string {
@@ -82,6 +94,7 @@ export async function openIntake(token: string): Promise<PublicIntake> {
     return {
       valid: false, reason: "NOT_FOUND", org_name: null, client_name: null,
       form_name: null, intro: null, questions: [], is_return: false,
+      is_new_client: false, lawyer_name: null,
     };
   }
   return { ...row, questions: (row.questions ?? []) as PublicQuestion[] };

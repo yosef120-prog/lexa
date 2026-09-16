@@ -68,9 +68,11 @@ export function intakeMessage(input: {
   formName: string;
   link: string;
 }): string {
-  const first = input.clientName.trim().split(/\s+/)[0] || input.clientName;
+  // Sent before there is a client, there may be no name to greet — and
+  // "שלום ," with a stray comma reads like a template that broke.
+  const first = input.clientName.trim().split(/\s+/)[0];
   return (
-    `שלום ${first},\n\n` +
+    (first ? `שלום ${first},\n\n` : `שלום,\n\n`) +
     `מ${input.firmName}. כדי שנוכל להתקדם, מלא/י בבקשה את הטופס הקצר הזה וצרף/י את המסמכים. ` +
     `לוקח כמה דקות מהטלפון, בלי הרשמה ובלי סיסמה:\n\n` +
     `${input.link}\n\n` +
