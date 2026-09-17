@@ -77,7 +77,7 @@ const TROUBLE: Record<string, string> = {
   UNKNOWN_QUESTION: "משהו בטופס לא תואם. רענן את הדף ונסה שוב.",
   // The form checks these before sending; this is the database saying the same
   // thing to a browser that skipped the check.
-  MISSING_CLIENT_DETAILS: "כדי שהמשרד יוכל לחזור אליך, מלא שם מלא ומספר טלפון.",
+  MISSING_CLIENT_DETAILS: "כדי שהמשרד יוכל לזהות אותך ולחזור אליך, מלא שם מלא, מספר טלפון ומספר זהות.",
 };
 
 export function describeTrouble(reason: string | null | undefined): string {

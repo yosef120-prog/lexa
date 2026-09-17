@@ -366,7 +366,7 @@ export async function sendIntake(
  *
  * Always a new link: there is nobody to find an existing one for. The answers
  * open the client card — or find the one already here — when they come back,
- * which is why the form has to ask for a name and a phone.
+ * which is why the form has to ask for a name, a phone and an identity number.
  */
 export async function sendLeadIntake(orgId: string, formId: string): Promise<ClientIntake> {
   const { data, error } = await supabase
@@ -377,7 +377,7 @@ export async function sendLeadIntake(orgId: string, formId: string): Promise<Cli
   if (error) {
     if (error.message.includes("FORM_CANNOT_OPEN_CLIENT")) {
       throw new Error(
-        "כדי לשלוח שאלון למי שעדיין אינו לקוח, השאלון צריך לשאול שם מלא וטלפון נייד — " +
+        "כדי לשלוח שאלון למי שעדיין אינו לקוח, השאלון צריך לשאול שם מלא, טלפון נייד ומספר זהות — " +
           "בשאלות טקסט קצר שמסומנות כך ושאינן תלויות בתשובה אחרת. סמן אותן בעריכת השאלון.",
       );
     }
@@ -390,7 +390,7 @@ export async function sendLeadIntake(orgId: string, formId: string): Promise<Cli
 export function leadReadiness(questions: IntakeQuestion[]): ClientField[] {
   const asked = (f: ClientField) =>
     questions.some((q) => q.fills === f && q.type === "text" && !q.depends_on_question_id);
-  return (["name", "phone"] as const).filter((f) => !asked(f));
+  return (["name", "phone", "national_id"] as const).filter((f) => !asked(f));
 }
 
 function shapeIntake(row: unknown): ClientIntake {

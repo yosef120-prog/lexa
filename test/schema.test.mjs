@@ -2852,14 +2852,15 @@ check("the link knows it was sent to nobody", leadView.is_new_client, true);
 const leadRequired = Object.fromEntries(leadView.questions.map((q) => [q.fills ?? q.label, q.required]));
 check("so the name is required whatever the builder says", leadRequired.name, true);
 check("and so is the phone", leadRequired.phone, true);
-check("while the identity number stays as the firm set it", leadRequired.national_id, false);
+// The identity number too: it is what tells one person from another.
+check("and so is the identity number", leadRequired.national_id, true);
 
-await leadAnswer(lead1, { name: "דנה ישראלי", phone: "052-777 8888", id: "345678901" });
+await leadAnswer(lead1, { name: "דנה ישראלי", phone: "052-777 8888", id: "345678908" });
 const leadOpened = await leadAfter(lead1);
 check("a client nobody had heard of is opened from the answers", leadOpened.client_resolution, "created");
 check("under the name they gave", leadOpened.name, "דנה ישראלי");
 check("with the phone to call them on", leadOpened.phone, "052-777 8888");
-check("and their identity number", leadOpened.national_id, "345678901");
+check("and their identity number", leadOpened.national_id, "345678908");
 
 const leadDoc = (
   await db.query(`select client_id from public.documents where storage_path = '${lead1}/tz'`)
@@ -2875,15 +2876,16 @@ check("recorded as nobody's — the client ran it by answering", leadOpened.perf
 // The same person again, from a different phone. The identity number is the
 // person, so this is the same card — and the phone already on it stays.
 const lead2 = await newLead();
-await leadAnswer(lead2, { name: "דנה ישראלי", phone: "054-000 1111", id: "345678901" });
+await leadAnswer(lead2, { name: "דנה ישראלי", phone: "054-000 1111", id: "345678908" });
 const leadAgain = await leadAfter(lead2);
 check("the same identity number finds the same client", leadAgain.client_id, leadOpened.client_id);
 check("and says that is how", leadAgain.client_resolution, "national_id");
 check("without overwriting what the card already said", leadAgain.phone, "052-777 8888");
 
-// No identity number, but the same phone and the same name, typed differently.
+// No Israeli identity number — a passport — but the same phone and the same
+// name, typed differently.
 const lead3 = await newLead();
-await leadAnswer(lead3, { name: "  דנה  ישראלי ", phone: "+972527778888" });
+await leadAnswer(lead3, { name: "  דנה  ישראלי ", phone: "+972527778888", id: "דרכון 77881234" });
 const leadByPhone = await leadAfter(lead3);
 check("the same phone and name find the same client", leadByPhone.client_id, leadOpened.client_id);
 check("and say that is how", leadByPhone.client_resolution, "phone");
@@ -2892,7 +2894,7 @@ check("and say that is how", leadByPhone.client_resolution, "phone");
 // firm that files a husband's documents on his wife's card has a
 // confidentiality problem, not a duplicate.
 const lead4 = await newLead();
-await leadAnswer(lead4, { name: "משה ישראלי", phone: "0527778888" });
+await leadAnswer(lead4, { name: "משה ישראלי", phone: "0527778888", id: "123456782" });
 const leadHousehold = await leadAfter(lead4);
 check("a shared phone alone does not merge two people", leadHousehold.client_resolution, "created");
 check("so they get their own card", leadHousehold.client_id !== leadOpened.client_id, true);
@@ -2901,11 +2903,11 @@ check("so they get their own card", leadHousehold.client_id !== leadOpened.clien
 await asUser(UID_A, async () => {
   await db.query(`
     insert into public.matter_parties (org_id, matter_id, side, name, national_id)
-    values ('${orgA}', '${matterA2Id}', 'opposing', 'אבנר גולן', '222333444')
+    values ('${orgA}', '${matterA2Id}', 'opposing', 'אבנר גולן', '222333445')
   `);
 });
 const lead5 = await newLead();
-await leadAnswer(lead5, { name: "אבנר גולן", phone: "0501234567", id: "222-333-444" });
+await leadAnswer(lead5, { name: "אבנר גולן", phone: "0501234567", id: "222-333-445" });
 const leadConflicted = await leadAfter(lead5);
 check("somebody the firm acts against is flagged by the check", leadConflicted.hit_count >= 1, true);
 check(
@@ -2914,11 +2916,66 @@ check(
   true,
 );
 
+// A father and a son: one name, one phone, two identity numbers. Matching on
+// the phone and name alone would put the son's documents on his father's card.
+const lead7 = await newLead();
+await leadAnswer(lead7, { name: "דנה ישראלי", phone: "0527778888", id: "039485719" });
+const leadNamesake = await leadAfter(lead7);
+check("the same name and phone with a different identity number is somebody else", leadNamesake.client_resolution, "created");
+check("so they are not put on the other's card", leadNamesake.client_id !== leadOpened.client_id, true);
+
+// Typed without the leading zero, the way people write it.
+const lead8 = await newLead();
+await leadAnswer(lead8, { name: "דנה ישראלי", phone: "0500000000", id: "39485719" });
+check("an identity number without its leading zero finds the same client", (await leadAfter(lead8)).client_id, leadNamesake.client_id);
+
+// A number whose check digit fails is a typo. Matching on it would find a
+// stranger, so it is not matched — and here the phone differs, so a new card.
+const lead9 = await newLead();
+await leadAnswer(lead9, { name: "דנה ישראלי", phone: "0541111111", id: "039485710" });
+check("a mistyped identity number is not matched on", (await leadAfter(lead9)).client_resolution, "created");
+
+check("the check digit is checked", (await db.query(`select public.israeli_id('039485719') as a, public.israeli_id('039485710') as b, public.israeli_id('דרכון 12345678') as c`)).rows[0], { a: "039485719", b: null, c: null });
+
+// Without an identity number there is nothing reliable to tell people apart by.
+const lead10 = await newLead();
+let leadNoId = "";
+try {
+  await leadAnswer(lead10, { name: "בלי מספר", phone: "0529999999" });
+  leadNoId = "allowed";
+} catch (e) {
+  leadNoId = e.message.includes("MISSING_CLIENT_DETAILS") ? "refused" : e.message;
+}
+check("answers without an identity number do not open a client", leadNoId, "refused");
+
+// A form asking for a name and a phone but no identity number cannot go out.
+const leadNoIdForm = await asUser(UID_A, async () => {
+  const id = (await db.query(`
+    insert into public.intake_forms (org_id, name, created_by)
+    values ('${orgA}', 'בלי תעודת זהות', '${UID_A}') returning id
+  `)).rows[0].id;
+  await db.query(`
+    insert into public.intake_questions (org_id, form_id, position, type, label, fills)
+    values ('${orgA}', '${id}', 1, 'text', 'שם', 'name'), ('${orgA}', '${id}', 2, 'text', 'נייד', 'phone')
+  `);
+  return id;
+});
+let leadFormNoId = "";
+await asUser(UID_A, async () => {
+  try {
+    await db.query(`insert into public.client_intakes (org_id, form_id) values ('${orgA}', '${leadNoIdForm}')`);
+    leadFormNoId = "allowed";
+  } catch (e) {
+    leadFormNoId = e.message.includes("FORM_CANNOT_OPEN_CLIENT") ? "refused" : e.message;
+  }
+});
+check("a form that does not ask for the identity number cannot go out to nobody", leadFormNoId, "refused");
+
 // Nothing to call them on: refused, rather than opening a card nobody can use.
 const lead6 = await newLead();
 let leadNoPhone = "";
 try {
-  await leadAnswer(lead6, { name: "בלי טלפון" });
+  await leadAnswer(lead6, { name: "בלי טלפון", id: "123456782" });
   leadNoPhone = "allowed";
 } catch (e) {
   leadNoPhone = e.message.includes("MISSING_CLIENT_DETAILS") ? "refused" : e.message;

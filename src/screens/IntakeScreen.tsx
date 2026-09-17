@@ -13,6 +13,7 @@ import {
   type PublicQuestion,
   type UploadedFile,
 } from "@/lib/intake-public";
+import { idProblem, israeliId, PASSPORT_PREFIX } from "@/lib/israeli-id";
 import { fillTemplate, filledText, type Piece, type TemplateContext } from "@/lib/template-fields";
 import { SignaturePad } from "@/components/signature-pad";
 import { Button, Card, ErrorNote } from "@/components/ui";
@@ -45,6 +46,9 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
   // only meaningful beside the question that asked for it, and putting it at
   // the bottom of a long form names a file the client can no longer find.
   const [fault, setFault] = useState<{ questionId: string; message: string } | null>(null);
+  // Identity-number questions answered with a passport instead. Somebody
+  // without an Israeli identity card must still be able to send the form.
+  const [passport, setPassport] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     openIntake(token)
@@ -126,6 +130,12 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
   const documentOf = (q: PublicQuestion) => fillTemplate(q.body ?? "", template);
 
   const missing = asked.filter((q) => {
+    // A mistyped identity number would find nobody, or the wrong somebody, so
+    // it holds the form up whether or not the question is required.
+    const typed = values[q.id];
+    if (q.fills === "national_id" && typeof typed === "string" && typed.trim()) {
+      if (passport[q.id] ? typed.trim().length < 4 : !israeliId(typed)) return true;
+    }
     if (!q.required) return false;
     // A document is answered either by attaching it or by saying why it is not
     // here. Both are answers; only silence is missing.
@@ -181,6 +191,11 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
               text: v === filledText(documentOf(q)) ? (v as string) : null,
             };
           default:
+            // Said on the card, so nobody later reads a passport number as a
+            // mistyped identity number.
+            if (q.fills === "national_id" && passport[q.id] && typeof v === "string" && v.trim()) {
+              return { question_id: q.id, text: PASSPORT_PREFIX + v.trim() };
+            }
             return { question_id: q.id, text: (v as string) ?? null };
         }
       });
@@ -245,6 +260,11 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
                   return empty ? target : null;
                 }}
                 onJump={jumpToQuestion}
+                passport={Boolean(passport[q.id])}
+                onPassport={(on) => {
+                  setPassport((s) => ({ ...s, [q.id]: on }));
+                  setValues((s) => ({ ...s, [q.id]: "" }));
+                }}
                 onValue={(v) => setValues((s) => ({ ...s, [q.id]: v }))}
                 onFiles={(f) => {
                   clear();
@@ -353,6 +373,8 @@ function Question({
   document,
   pendingIn,
   onJump,
+  passport,
+  onPassport,
   onValue,
   onFiles,
   onFileStatus,
@@ -368,12 +390,18 @@ function Question({
   /** The visible, unanswered question a field is still waiting on, if any. */
   pendingIn: (questionId: string) => PublicQuestion | null;
   onJump: (questionId: string) => void;
+  /** An identity-number question answered with a passport number instead. */
+  passport: boolean;
+  onPassport: (on: boolean) => void;
   onValue: (v: unknown) => void;
   onFiles: (f: UploadedFile[]) => void;
   onFileStatus: (s: FileStatus) => void;
   onError: (e: string) => void;
 }) {
   const [uploading, setUploading] = useState(false);
+  // Whether the client has left the field, so a short number is judged only
+  // once they have stopped typing it.
+  const [left, setLeft] = useState(false);
 
   const label = (
     <div className="mb-2">
@@ -702,15 +730,20 @@ function Question({
         </div>
       );
 
-    default:
+    default: {
+      const idError =
+        q.fills === "national_id" && !passport ? idProblem((value as string) ?? "", left) : null;
       return (
         <div>
           {label}
+          {q.fills === "national_id" && passport && (
+            <p className="mb-1.5 text-xs text-muted">מספר הדרכון, כפי שמופיע בדרכון.</p>
+          )}
           <input
             // The right keyboard on a phone: digits for a number to call or an
             // identity number, the @ key for an address.
             type={q.fills === "phone" ? "tel" : q.fills === "email" ? "email" : "text"}
-            inputMode={q.fills === "national_id" ? "numeric" : undefined}
+            inputMode={q.fills === "national_id" && !passport ? "numeric" : undefined}
             autoComplete={
               q.fills === "name"
                 ? "name"
@@ -720,13 +753,36 @@ function Question({
                     ? "email"
                     : undefined
             }
-            dir={q.fills === "phone" || q.fills === "email" ? "ltr" : undefined}
+            dir={
+              q.fills === "phone" || q.fills === "email" || q.fills === "national_id"
+                ? "ltr"
+                : undefined
+            }
             value={(value as string) ?? ""}
             onChange={(e) => onValue(e.target.value)}
-            className={box}
+            onBlur={() => setLeft(true)}
+            aria-invalid={idError ? true : undefined}
+            className={`${box} ${idError ? "border-danger" : ""}`}
           />
+          {idError && <p className="mt-1 text-xs font-semibold text-danger">{idError}</p>}
+
+          {/* Somebody without an Israeli identity card is not stuck: they give
+              a passport number, and the firm finds them by phone and name. */}
+          {q.fills === "national_id" && (
+            <button
+              type="button"
+              onClick={() => {
+                setLeft(false);
+                onPassport(!passport);
+              }}
+              className="mt-1.5 text-xs text-ink-soft underline underline-offset-2"
+            >
+              {passport ? "יש לי תעודת זהות ישראלית" : "אין לי תעודת זהות ישראלית"}
+            </button>
+          )}
         </div>
       );
+    }
   }
 }
 

@@ -315,7 +315,7 @@ function CopyLink({ link }: { link: string }) {
 const RESOLUTION_LABEL: Record<NonNullable<IntakeOverview["client_resolution"]>, string> = {
   created: "נפתח כרטיס לקוח חדש מהתשובות",
   national_id: "שויך ללקוח קיים — לפי מספר הזהות",
-  phone: "שויך ללקוח קיים — לפי הטלפון והשם",
+  phone: "שויך ללקוח קיים — לפי הטלפון והשם (בלי תעודת זהות ישראלית)",
 };
 
 /**
@@ -391,8 +391,10 @@ function LeadSend({ onSent }: { onSent: () => Promise<void> }) {
       <div>
         <h2 className="font-bold">שאלון למי שעוד אינו לקוח</h2>
         <p className="mt-1 text-sm text-ink-soft">
-          כשהשאלון חוזר, המערכת מחפשת לקוח עם אותו מספר זהות, או אותו טלפון ושם. אם יש — התשובות
-          והמסמכים נוחתים בכרטיס שלו. אם אין — נפתח כרטיס לקוח חדש, אחרי בדיקת ניגוד עניינים.
+          השאלון מבקש שם מלא, טלפון נייד ומספר זהות (עם בדיקת ספרת ביקורת). כשהוא חוזר, המערכת
+          מחפשת לקוח עם אותו מספר זהות — ולמי שאין תעודת זהות ישראלית, אותו טלפון ושם. אם יש —
+          התשובות והמסמכים נוחתים בכרטיס שלו. אם אין — נפתח כרטיס לקוח חדש, אחרי בדיקת ניגוד
+          עניינים.
         </p>
       </div>
 
@@ -472,8 +474,8 @@ function LeadSend({ onSent }: { onSent: () => Promise<void> }) {
                 <span className="text-sm font-semibold">{f.name}</span>
                 {f.lacking.length > 0 && (
                   <span className="text-xs text-muted">
-                    חסרה שאלה שמסומנת{" "}
-                    {f.lacking.map((x) => `״${CLIENT_FIELD_LABEL[x]}״`).join(" ו")} — סמן אותה
+                    {f.lacking.length === 1 ? "חסרה שאלה שמסומנת" : "חסרות שאלות שמסומנות"}{" "}
+                    {f.lacking.map((x) => `״${CLIENT_FIELD_LABEL[x]}״`).join(", ")} — סמן
                     בעריכת השאלון למטה.
                   </span>
                 )}
