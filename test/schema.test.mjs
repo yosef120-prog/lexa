@@ -1535,7 +1535,8 @@ const intakePeek = await asAnon(async () =>
 check("the link opens for a stranger", intakePeek.valid, true);
 check("and names the firm", intakePeek.org_name, "משרד דניאל");
 check("and the client it is for", intakePeek.client_name, "יוסף חיים כהן");
-check("and carries the questions", intakePeek.questions.length, 2);
+// Its two, and the identity number every form asks.
+check("and carries the questions", intakePeek.questions.length, 3);
 
 // The whole of what an outsider learns. If a column is ever added to the
 // return type, this fails and somebody has to think about it.
@@ -2570,7 +2571,7 @@ const condOpened = await asAnon(async () =>
 );
 const dependent = condOpened.find((q) => q.label === 'נא לצרף חוזה שכירות');
 
-check("the link hands the client both questions", condOpened.length, 2);
+check("the link hands the client both questions, after the identity number", condOpened.length, 3);
 // The whole condition has to survive the trip. The browser decides what to
 // show, and it can only decide with these two fields in hand — without them
 // every client is asked for a tenancy agreement.
@@ -2578,7 +2579,11 @@ check("and the dependent one carries which question it hangs on", dependent.depe
 check("and which answer turns it on", dependent.depends_on_value, "מושכרת");
 // The parent must come first, or the client is asked the dependent question
 // before the answer that decides it exists.
-check("with the question it depends on ahead of it", condOpened[0].id, parentQ);
+check(
+  "with the question it depends on ahead of it",
+  condOpened.findIndex((q) => q.id === parentQ) < condOpened.indexOf(dependent),
+  true,
+);
 
 // A condition points at the text of the answer, so renaming that answer breaks
 // it — the question it guards is never shown to anybody again, and nothing
@@ -2655,6 +2660,7 @@ const held = await asUser(UID_A, async () =>
 // indentation to read, so a question sitting six rows below the answer that
 // decides it is a question asked of the wrong people.
 check("a dependent question cannot be moved away from its parent", held, [
+  "מספר תעודת זהות",
   "האם הדירה מושכרת?",
   "נא לצרף חוזה שכירות",
   "שאלה שאחריה",
@@ -2714,10 +2720,16 @@ for (const [n, label] of [[1, "ראשונה"], [2, "שנייה"], [3, "שליש�
   );
 }
 
+// Every form starts with its identity-number question, which an order has to
+// place like any other.
+const orderId = (
+  await db.query(`select id from public.intake_questions where form_id = '${orderForm}' and fills = 'national_id'`)
+).rows[0].id;
+
 await asUser(UID_A, async () => {
   await db.query(`
     select public.set_question_order('${orderForm}',
-      array['${oq[2]}','${oq[0]}','${oq[1]}']::uuid[])
+      array['${orderId}','${oq[2]}','${oq[0]}','${oq[1]}']::uuid[])
   `);
 });
 const reordered = await asUser(UID_A, async () =>
@@ -2726,14 +2738,14 @@ const reordered = await asUser(UID_A, async () =>
     where form_id = '${orderForm}' order by position
   `)).rows.map((r) => r.label),
 );
-check("a firm can write a new order", reordered, ["שלישית", "ראשונה", "שנייה"]);
+check("a firm can write a new order", reordered, ["מספר תעודת זהות", "שלישית", "ראשונה", "שנייה"]);
 
 // An intern reads the questionnaire and does not arrange it.
 let internOrder = "";
 await asUser(UID_DIARY_INTERN, async () => {
   try {
     await db.query(`
-      select public.set_question_order('${orderForm}', array['${oq[0]}','${oq[1]}','${oq[2]}']::uuid[])
+      select public.set_question_order('${orderForm}', array['${orderId}','${oq[0]}','${oq[1]}','${oq[2]}']::uuid[])
     `);
     internOrder = "allowed";
   } catch (e) {
@@ -2748,7 +2760,7 @@ await asUser(UID_A, async () => {
   try {
     await db.query(`
       select public.set_question_order('${orderForm}',
-        array['${oq[0]}','${oq[1]}','${parentQ}']::uuid[])
+        array['${orderId}','${oq[0]}','${oq[1]}','${parentQ}']::uuid[])
     `);
     foreign = "allowed";
   } catch (e) {
@@ -2794,8 +2806,7 @@ const leadQ = {};
 for (const [key, pos, type, label, fills] of [
   ["name", 1, "text", "שם מלא", "name"],
   ["phone", 2, "text", "טלפון נייד", "phone"],
-  ["id", 3, "text", "מספר תעודת זהות", "national_id"],
-  ["doc", 4, "file", "צילום תעודת זהות", null],
+  ["doc", 3, "file", "צילום תעודת זהות", null],
 ]) {
   leadQ[key] = await asUser(UID_A, async () =>
     (await db.query(`
@@ -2806,6 +2817,11 @@ for (const [key, pos, type, label, fills] of [
     `)).rows[0].id,
   );
 }
+
+// Not written by the test: every form is born with it.
+leadQ.id = (
+  await db.query(`select id from public.intake_questions where form_id = '${leadForm}' and fills = 'national_id'`)
+).rows[0].id;
 
 const newLead = async () =>
   asUser(UID_A, async () =>
@@ -2948,28 +2964,86 @@ try {
 }
 check("answers without an identity number do not open a client", leadNoId, "refused");
 
-// A form asking for a name and a phone but no identity number cannot go out.
-const leadNoIdForm = await asUser(UID_A, async () => {
-  const id = (await db.query(`
+console.log("\nschema · every questionnaire asks for the identity number\n");
+
+// A new form is born with the question, and it is required.
+const bornForm = await asUser(UID_A, async () =>
+  (await db.query(`
     insert into public.intake_forms (org_id, name, created_by)
-    values ('${orgA}', 'בלי תעודת זהות', '${UID_A}') returning id
-  `)).rows[0].id;
+    values ('${orgA}', 'שאלון ריק', '${UID_A}') returning id
+  `)).rows[0].id,
+);
+const born = (
   await db.query(`
-    insert into public.intake_questions (org_id, form_id, position, type, label, fills)
-    values ('${orgA}', '${id}', 1, 'text', 'שם', 'name'), ('${orgA}', '${id}', 2, 'text', 'נייד', 'phone')
-  `);
-  return id;
-});
-let leadFormNoId = "";
-await asUser(UID_A, async () => {
-  try {
-    await db.query(`insert into public.client_intakes (org_id, form_id) values ('${orgA}', '${leadNoIdForm}')`);
-    leadFormNoId = "allowed";
-  } catch (e) {
-    leadFormNoId = e.message.includes("FORM_CANNOT_OPEN_CLIENT") ? "refused" : e.message;
-  }
-});
-check("a form that does not ask for the identity number cannot go out to nobody", leadFormNoId, "refused");
+    select id, type, required, fills from public.intake_questions where form_id = '${bornForm}'
+  `)
+).rows;
+check("a new form starts with the identity-number question", born.map((q) => [q.type, q.fills]), [["text", "national_id"]]);
+check("and it is required", born[0].required, true);
+
+const tryOnId = async (sql) => {
+  let out = "";
+  await asUser(UID_A, async () => {
+    try {
+      await db.query(sql);
+      out = "allowed";
+    } catch (e) {
+      out = e.message.includes("ID_QUESTION_REQUIRED") ? "refused" : e.message;
+    }
+  });
+  return out;
+};
+check(
+  "it cannot be removed",
+  await tryOnId(`delete from public.intake_questions where id = '${born[0].id}'`),
+  "refused",
+);
+check(
+  "nor stop being the identity number",
+  await tryOnId(`update public.intake_questions set fills = null where id = '${born[0].id}'`),
+  "refused",
+);
+check(
+  "but its wording is the firm's",
+  await tryOnId(`update public.intake_questions set label = 'ת״ז', required = false where id = '${born[0].id}'`),
+  "allowed",
+);
+check(
+  "and it stays required even when told otherwise",
+  (await db.query(`select required from public.intake_questions where id = '${born[0].id}'`)).rows[0].required,
+  true,
+);
+
+// Removing the whole form takes its questions with it, that one included.
+let bornGone = "";
+try {
+  await db.query(`delete from public.intake_forms where id = '${bornForm}'`);
+  bornGone = "ok";
+} catch (e) {
+  bornGone = e.message;
+}
+check("a form can still be removed whole", bornGone, "ok");
+
+// A client who already has a card, and no number on it: the number they give
+// fills it in. One already on the card is kept.
+const blankCard = await asUser(UID_A, async () =>
+  (await db.query(`
+    insert into public.clients (org_id, kind, name, created_by)
+    values ('${orgA}', 'individual', 'רותם אלון', '${UID_A}') returning id
+  `)).rows[0].id,
+);
+const knownToken = await asUser(UID_A, async () =>
+  (await db.query(`
+    insert into public.client_intakes (org_id, client_id, form_id)
+    values ('${orgA}', '${blankCard}', '${leadForm}') returning token
+  `)).rows[0].token,
+);
+await leadAnswer(knownToken, { name: "רותם אלון", phone: "0523334444", id: "055566673" });
+check(
+  "an existing client's card gets the identity number they gave",
+  (await db.query(`select national_id from public.clients where id = '${blankCard}'`)).rows[0].national_id,
+  "055566673",
+);
 
 // Nothing to call them on: refused, rather than opening a card nobody can use.
 const lead6 = await newLead();

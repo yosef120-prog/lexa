@@ -76,6 +76,9 @@ export function QuestionEditor({
     setDraft((d) => ({ ...d, [k]: v }));
 
   const needsOptions = draft.type === "single_choice" || draft.type === "multi_choice";
+  // Every form asks for the identity number, so its question keeps its type,
+  // its mark, no condition, and required. Only the wording is the firm's.
+  const lockedId = initial.fills === "national_id";
   const parent = earlier.find((q) => q.id === draft.depends_on_question_id) ?? null;
 
   // Only a question with a known set of answers can be depended on. Depending
@@ -116,6 +119,14 @@ export function QuestionEditor({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-md bg-ground p-3">
+      {lockedId && (
+        <p className="rounded-md bg-brand/5 px-3 py-2 text-xs text-ink-soft">
+          שאלת מספר הזהות היא חובה בכל שאלון, ותמיד מוצגת — כך הלקוח מזוהה בוודאות, ומספר הזהות
+          נכנס לכרטיס ולמסמכים לחתימה. אפשר לשנות את הניסוח וההסבר.
+        </p>
+      )}
+
+      {!lockedId && (
       <div className="flex flex-wrap gap-1.5">
         {(Object.keys(QUESTION_TYPE_LABEL) as QuestionType[]).map((t) => (
           <button
@@ -130,6 +141,7 @@ export function QuestionEditor({
           </button>
         ))}
       </div>
+      )}
 
       <Field
         label="השאלה"
@@ -183,7 +195,7 @@ export function QuestionEditor({
       )}
 
       {/* Only a short text answer is a detail that can go on a client card. */}
-      {draft.type === "text" && (
+      {draft.type === "text" && !lockedId && (
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">התשובה היא פרט של הלקוח</span>
           <select
@@ -227,6 +239,7 @@ export function QuestionEditor({
       {/* Always on screen, even when nothing can be depended on yet. Hidden,
           the feature does not exist as far as anyone is concerned — and the
           person who most needs it is the one editing question three. */}
+      {!lockedId && (
       <div className="flex flex-col gap-2 border-t border-rule pt-2">
         {canBeParent.length === 0 ? (
           <div className="flex flex-col gap-1">
@@ -280,7 +293,9 @@ export function QuestionEditor({
           </>
         )}
       </div>
+      )}
 
+      {!lockedId && (
       <label className="flex items-start gap-2 border-t border-rule pt-2 text-sm">
         <input
           type="checkbox"
@@ -297,6 +312,7 @@ export function QuestionEditor({
           </span>
         </span>
       </label>
+      )}
 
       {error && <ErrorNote>{error}</ErrorNote>}
 

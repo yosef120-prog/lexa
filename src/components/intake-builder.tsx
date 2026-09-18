@@ -74,11 +74,19 @@ export function IntakeBuilder() {
     setError(null);
     try {
       const formId = await createForm(membership.org_id, template.name, template.intro);
+      // Every form is born with its identity-number question. A template that
+      // asks for the number too uses that one, in its own place, rather than
+      // asking twice.
+      const [born] = await listQuestions(formId);
 
       // Two passes: a condition points at a question that has no id until the
       // first pass has created it.
       const created: string[] = [];
       for (const [i, q] of template.questions.entries()) {
+        if (q.fills === "national_id" && born) {
+          created.push(born.id);
+          continue;
+        }
         created.push(
           await addQuestion({
             org_id: membership.org_id,
@@ -92,6 +100,12 @@ export function IntakeBuilder() {
             options: q.options ?? [],
             fills: q.fills ?? null,
           }),
+        );
+      }
+      if (born && template.questions.some((q) => q.fills === "national_id")) {
+        await reorderQuestions(
+          formId,
+          created.map((id) => ({ id }) as IntakeQuestion),
         );
       }
       for (const [i, q] of template.questions.entries()) {
@@ -505,6 +519,7 @@ function QuestionRow({
           {q.fills && (
             <span className="text-xs font-semibold text-brand">
               מזהה את הלקוח: {CLIENT_FIELD_LABEL[q.fills]}
+              {q.fills === "national_id" && " · חובה בכל שאלון"}
             </span>
           )}
           {unfilled.length > 0 && (
@@ -589,6 +604,9 @@ function QuestionRow({
         >
           ערוך
         </button>
+        {/* Not offered at all on the identity number: every form asks it,
+            and a button that always refuses is worse than none. */}
+        {q.fills !== "national_id" && (
         <button
           type="button"
           onClick={async () => {
@@ -607,6 +625,7 @@ function QuestionRow({
         >
           הסר
         </button>
+        )}
       </div>
     </div>
   );

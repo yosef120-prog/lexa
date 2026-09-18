@@ -214,7 +214,14 @@ export async function updateQuestion(
   if (error) throw new Error(describeQuestionError(error));
 }
 
+/**
+ * Every form asks for the identity number, and the database keeps it that way:
+ * it is how a client is told apart from a namesake.
+ */
+const ID_QUESTION_REQUIRED = "שאלת מספר הזהות היא חובה בכל שאלון — כך מזהים את הלקוח בוודאות. אפשר לשנות את הניסוח שלה, לא להסיר אותה.";
+
 function describeQuestionError(error: PostgrestError): string {
+  if (error.message.includes("ID_QUESTION_REQUIRED")) return ID_QUESTION_REQUIRED;
   if (error.message.includes("intake_choice_has_options")) {
     return "שאלת בחירה צריכה לפחות אפשרות אחת.";
   }
@@ -291,6 +298,7 @@ const QUESTION_TROUBLE: Record<string, string> = {
   // lose, so the choice is handed back.
   HAS_DEPENDENT_QUESTIONS:
     "יש שאלות שתלויות בתשובה לשאלה הזו. הסר אותן קודם, או שנה במה הן תלויות.",
+  ID_QUESTION_REQUIRED: ID_QUESTION_REQUIRED,
 };
 
 export async function removeQuestion(id: string): Promise<void> {
