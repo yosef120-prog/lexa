@@ -237,6 +237,29 @@ function Row({
         </span>
       )}
 
+      {/* Two different identity numbers for one client. Left for the firm
+          rather than resolved: the card may be right and the client mistyped,
+          or the card may be holding somebody else's number, and only the firm
+          can look at the document and say. */}
+      {intake.id_mismatch && (
+        <div className="rounded-md bg-danger/10 p-2.5 text-xs text-danger">
+          <p className="font-semibold">מספר הזהות שנמסר אינו המספר שבכרטיס הלקוח.</p>
+          <p className="mt-0.5">
+            בשאלון נמסר <span className="font-semibold" dir="ltr">{intake.id_mismatch}</span>. הכרטיס
+            לא שונה. בדוק מול המסמכים לפני שמסתמכים על מה שהגיע.
+          </p>
+          {intake.client && (
+            <button
+              type="button"
+              onClick={() => onOpenClient(intake.client!.id)}
+              className="mt-1 font-semibold underline underline-offset-2"
+            >
+              פתח את כרטיס הלקוח
+            </button>
+          )}
+        </div>
+      )}
+
       {/* A client the firm may already act against, opened by filling in a
           form. Said on the row, because nobody opened this card by hand and
           so nobody has looked at the check. */}

@@ -374,6 +374,18 @@ function IntakeRow({ intake, onChanged }: { intake: ClientIntake; onChanged: () 
         {live && ` · ${daysLeft > 0 ? `תקף עוד ${daysLeft} ימים` : "פג"}`}
       </span>
 
+      {/* Said on the card itself, because this is where somebody opens the
+          answers and starts acting on them. */}
+      {intake.id_mismatch && (
+        <div className="rounded-md bg-danger/10 p-2.5 text-xs text-danger">
+          <p className="font-semibold">מספר הזהות שנמסר בשאלון אינו המספר שבכרטיס.</p>
+          <p className="mt-0.5">
+            נמסר <span className="font-semibold" dir="ltr">{intake.id_mismatch}</span>. הכרטיס לא
+            שונה — בדוק מול תעודת הזהות ותקן את מה שצריך.
+          </p>
+        </div>
+      )}
+
       {/* The whole reason the badge says "חסרים מסמכים". Shown without being
           asked, because a firm reading that badge is already asking which — and
           chasing a document means saying its name down a phone. */}

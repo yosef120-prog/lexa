@@ -98,6 +98,12 @@ export type ClientIntake = {
    * opened new, or matched to somebody already here and by what.
    */
   client_resolution: "created" | "national_id" | "phone" | null;
+  /**
+   * The identity number the client gave, when it is not the one on their
+   * card. The card is left alone; which of the two is right is the firm's to
+   * decide, and it cannot decide what it is not told.
+   */
+  id_mismatch: string | null;
   form: { id: string; name: string } | null;
 };
 
@@ -328,7 +334,7 @@ export async function listClientIntakes(clientId: string): Promise<ClientIntake[
 }
 
 const INTAKE_COLUMNS =
-  "id, token, status, expires_at, opened_at, submitted_at, created_at, client_resolution, form:intake_forms(id, name)";
+  "id, token, status, expires_at, opened_at, submitted_at, created_at, client_resolution, id_mismatch, form:intake_forms(id, name)";
 
 export type SentIntake = { intake: ClientIntake; reused: boolean };
 
@@ -439,7 +445,7 @@ export async function listAllIntakes(): Promise<IntakeOverview[]> {
   const { data, error } = await supabase
     .from("client_intakes")
     .select(
-      "id, token, status, expires_at, opened_at, submitted_at, created_at, client_resolution, client:clients(id, name), form:intake_forms(id, name), conflict:conflict_checks(hit_count)",
+      "id, token, status, expires_at, opened_at, submitted_at, created_at, client_resolution, id_mismatch, client:clients(id, name), form:intake_forms(id, name), conflict:conflict_checks(hit_count)",
     )
     .order("created_at", { ascending: false })
     .limit(100);

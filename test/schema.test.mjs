@@ -3044,6 +3044,53 @@ check(
   (await db.query(`select national_id from public.clients where id = '${blankCard}'`)).rows[0].national_id,
   "055566673",
 );
+check(
+  "and nothing is flagged, because there was nothing to disagree with",
+  (await db.query(`select id_mismatch from public.client_intakes where token = '${knownToken}'`)).rows[0].id_mismatch,
+  null,
+);
+
+// The same client again, with a different number. One of the two is wrong —
+// a typo, a document filed for the wrong person, or somebody else filling in
+// the form — and only the firm can say which.
+const clashToken = await asUser(UID_A, async () =>
+  (await db.query(`
+    insert into public.client_intakes (org_id, client_id, form_id)
+    values ('${orgA}', '${blankCard}', '${leadForm}') returning token
+  `)).rows[0].token,
+);
+await leadAnswer(clashToken, { name: "רותם אלון", phone: "0523334444", id: "123456782" });
+const clash = (
+  await db.query(`select id_mismatch from public.client_intakes where token = '${clashToken}'`)
+).rows[0];
+check("a number that disagrees with the card is flagged", clash.id_mismatch, "123456782");
+check(
+  "and the card keeps the number the firm typed",
+  (await db.query(`select national_id from public.clients where id = '${blankCard}'`)).rows[0].national_id,
+  "055566673",
+);
+
+// The same number without its leading zero is the same number.
+const sameToken = await asUser(UID_A, async () =>
+  (await db.query(`
+    insert into public.client_intakes (org_id, client_id, form_id)
+    values ('${orgA}', '${blankCard}', '${leadForm}') returning token
+  `)).rows[0].token,
+);
+await leadAnswer(sameToken, { name: "רותם אלון", phone: "0523334444", id: "55566673" });
+check(
+  "written without the leading zero, nothing is flagged",
+  (await db.query(`select id_mismatch from public.client_intakes where token = '${sameToken}'`)).rows[0].id_mismatch,
+  null,
+);
+
+// A passport whose digits happen to read as the card's number is still a
+// different thing, and says so.
+check(
+  "a passport is never the same as an identity number",
+  (await db.query(`select public.id_mark('דרכון 055566673') = public.id_mark('055566673') as same`)).rows[0].same,
+  false,
+);
 
 // Nothing to call them on: refused, rather than opening a card nobody can use.
 const lead6 = await newLead();
