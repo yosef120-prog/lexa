@@ -1,14 +1,19 @@
 name: Reminders
 
-# 06:00 UTC is 09:00 in Israel through the summer and 08:00 in winter. A digest
+# 05:23 UTC is 08:23 in Israel through the summer and 07:23 in winter. A digest
 # that lands with the morning coffee is the point; the hour it drifts by twice
 # a year is not worth a timezone library in a cron expression.
 #
-# GitHub queues scheduled runs and can start them late under load, which is
-# fine here — a reminder is a day's notice, not a minute's.
+# The odd minute is deliberate. GitHub queues every scheduled job in the world
+# that asks for the top of the hour, and a queue that long starts hours late:
+# this one was asking for 06:00 and arriving at 16:00. A minute nobody else
+# picked is the whole fix.
+#
+# Even so, GitHub can start a scheduled run late or skip it under load, which
+# is survivable here — a reminder is a day's notice, not a minute's.
 on:
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "23 5 * * *"
   workflow_dispatch:
 
 jobs:
