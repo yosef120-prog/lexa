@@ -73,7 +73,10 @@ export async function loadSnapshot(): Promise<Snapshot> {
     // The next week, which is the horizon a person can actually act on.
     countOf("events", (q) => q.gte("starts_at", now).lte("starts_at", inDays(7))),
     countOf("events", (q) => q.lt("starts_at", today)),
-    countOf("client_intakes", (q) => q.in("status", ["sent", "opened"])),
+    // Not the expired ones. A link that has run out is not waiting for
+    // anybody — it will never come back — and counting it leaves a number on
+    // the dashboard that nothing the firm does can bring down.
+    countOf("client_intakes", (q) => q.in("status", ["sent", "opened"]).gt("expires_at", now)),
     // Questionnaires missing documents are not counted here. A count of them
     // was on the dashboard and could not be acted on; listOutstandingDocuments
     // names the client and the documents instead.

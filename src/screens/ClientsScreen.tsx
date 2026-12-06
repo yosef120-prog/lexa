@@ -8,6 +8,7 @@ import {
   type ConflictHit,
 } from "@/lib/clients";
 import { count } from "@/lib/hebrew";
+import { NationalIdField } from "@/components/national-id-field";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -186,11 +187,10 @@ function NewClientForm({ onDone, onCancel }: { onDone: () => void; onCancel: () 
           autoFocus
           required
         />
-        <Field
-          label={kind === "individual" ? "תעודת זהות" : "ח.פ."}
+        <NationalIdField
+          kind={kind}
           value={nationalId}
-          onChange={(e) => edited(setNationalId)(e.target.value)}
-          dir="ltr"
+          onChange={edited(setNationalId)}
           hint="מקפים ורווחים לא משנים לבדיקה."
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

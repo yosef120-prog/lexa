@@ -88,11 +88,19 @@ export const INTAKE_STATUS_LABEL: Record<IntakeStatus, string> = {
 export type ClientIntake = {
   id: string;
   token: string;
+  /**
+   * Null while the questionnaire is out to somebody who is not a client yet.
+   * A row that has one and still cannot name a client is pointing at a card
+   * that was deleted — a different thing, and it reads differently.
+   */
+  client_id: string | null;
   status: IntakeStatus;
   expires_at: string;
   opened_at: string | null;
   submitted_at: string | null;
   created_at: string;
+  /** When somebody at the firm said they had looked at the answers. */
+  reviewed_at: string | null;
   /**
    * For one sent before there was a client: how its answers found their card —
    * opened new, or matched to somebody already here and by what.
@@ -334,7 +342,7 @@ export async function listClientIntakes(clientId: string): Promise<ClientIntake[
 }
 
 const INTAKE_COLUMNS =
-  "id, token, status, expires_at, opened_at, submitted_at, created_at, client_resolution, id_mismatch, form:intake_forms(id, name)";
+  "id, token, client_id, status, expires_at, opened_at, submitted_at, created_at, reviewed_at, client_resolution, id_mismatch, form:intake_forms(id, name)";
 
 export type SentIntake = { intake: ClientIntake; reused: boolean };
 
@@ -445,7 +453,7 @@ export async function listAllIntakes(): Promise<IntakeOverview[]> {
   const { data, error } = await supabase
     .from("client_intakes")
     .select(
-      "id, token, status, expires_at, opened_at, submitted_at, created_at, client_resolution, id_mismatch, client:clients(id, name), form:intake_forms(id, name), conflict:conflict_checks(hit_count)",
+      "id, token, client_id, status, expires_at, opened_at, submitted_at, created_at, reviewed_at, client_resolution, id_mismatch, client:clients(id, name), form:intake_forms(id, name), conflict:conflict_checks(hit_count)",
     )
     .order("created_at", { ascending: false })
     .limit(100);

@@ -67,10 +67,19 @@ export function QuestionnairesScreen({ onOpenClient }: { onOpenClient: (id: stri
 
   // Grouped by what the firm has to do about each, not by date. Nothing is a
   // group of its own until it has something in it.
+  // Expiry is not a status in the table — a link nobody opened simply stops
+  // working on its date — so the screen works it out. A dead link filed under
+  // "with the client" is a thing the firm waits for that will never arrive.
+  const out = (i: IntakeOverview) => i.status === "sent" || i.status === "opened";
+  const dead = (i: IntakeOverview) => new Date(i.expires_at).getTime() <= Date.now();
+
   const groups: Array<{ label: string; rows: IntakeOverview[]; tone?: "good" | "warn" }> = [
     {
+      // Only the ones nobody has looked at yet. A group that keeps a
+      // questionnaire after it was read is a group that never empties, and a
+      // list that never empties stops being read at all.
       label: "חזרו — ממתינים לך",
-      rows: intakes.filter((i) => i.status === "submitted"),
+      rows: intakes.filter((i) => i.status === "submitted" && !i.reviewed_at),
       tone: "good" as const,
     },
     {
@@ -80,7 +89,21 @@ export function QuestionnairesScreen({ onOpenClient }: { onOpenClient: (id: stri
     },
     {
       label: "אצל הלקוח",
-      rows: intakes.filter((i) => i.status === "sent" || i.status === "opened"),
+      rows: intakes.filter((i) => out(i) && !dead(i)),
+    },
+    {
+      label: "פג תוקף — לא חזרו",
+      rows: intakes.filter((i) => out(i) && dead(i)),
+    },
+    {
+      label: "חזרו, וקראת",
+      rows: intakes.filter((i) => i.status === "submitted" && i.reviewed_at),
+    },
+    {
+      // Cancelled ones were in no group at all, which left the count at the
+      // top of the screen larger than everything under it.
+      label: "בוטלו",
+      rows: intakes.filter((i) => i.status === "revoked"),
     },
   ].filter((g) => g.rows.length > 0);
 
@@ -184,14 +207,18 @@ function Row({
               {intake.client.name}
             </button>
           ) : (
-            // Nobody to name yet: the card is opened from the answers.
-            <span className="truncate text-sm font-semibold text-ink-soft">לקוח חדש</span>
+            // Nobody to name yet: either the card is still to be opened from
+            // the answers, or there was one and somebody deleted it. The
+            // second is not a new client and must not read as one.
+            <span className="truncate text-sm font-semibold text-ink-soft">
+              {intake.client_id ? "הלקוח נמחק" : "לקוח חדש"}
+            </span>
           )}
           <span className="truncate text-xs text-muted">{intake.form?.name}</span>
         </div>
 
         <div className="flex shrink-0 gap-1">
-          {intake.status === "submitted" && (
+          {intake.status === "submitted" && !intake.reviewed_at && (
             <button
               type="button"
               onClick={() => act(() => markIntakeReviewed(intake.id))}

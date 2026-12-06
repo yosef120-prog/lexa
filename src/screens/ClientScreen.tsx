@@ -11,6 +11,7 @@ import { DocumentSearch } from "@/components/document-search";
 import { ClientPayments } from "@/components/payments-panel";
 import { ClientDocuments } from "@/components/client-documents";
 import { DeleteButton } from "@/components/delete-button";
+import { NationalIdField } from "@/components/national-id-field";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 
 /**
@@ -248,11 +249,10 @@ function ClientForm({
       </div>
 
       <Field label="שם" value={name} onChange={(e) => setName(e.target.value)} required />
-      <Field
-        label={kind === "individual" ? "תעודת זהות" : "ח.פ."}
+      <NationalIdField
+        kind={kind}
         value={nationalId}
-        onChange={(e) => setNationalId(e.target.value)}
-        dir="ltr"
+        onChange={setNationalId}
         hint="משמש לבדיקות ניגוד עניינים, אז שווה שיהיה מדויק."
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
