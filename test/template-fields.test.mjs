@@ -80,6 +80,21 @@ check(
 // 15th is already the 16th in Tel Aviv, and that is the day of signing.
 check("the date is Israel's", formatDate(new Date("2026-09-15T22:30:00Z")), "16/09/2026");
 
+// A firm that writes the title before the bracket, and a lawyer whose profile
+// name carries the title too, must not produce it twice.
+const titled = { ...ctx, lawyerName: 'עו"ד דניאל שמעונוב' };
+check(
+  "a title already in the sentence is not written again",
+  filledText(fillTemplate('עוה"ד [שם העו"ד]', titled)),
+  'עוה"ד דניאל שמעונוב',
+);
+// Standing on its own the bracket is the whole mention, so the title stays.
+check(
+  "a bracket with no title before it keeps the one in the name",
+  filledText(fillTemplate('בפני [שם העו"ד]', titled)),
+  'בפני עו"ד דניאל שמעונוב',
+);
+
 // Not filled yet: the client has not reached the plot questions.
 const early = filledText(fillTemplate("חלקה [חלקה] בגוש [בגוש]", { ...ctx, answers: { name: "יוסף כהן" } }));
 // The bracket stays, so the record shows it was blank rather than pretending

@@ -203,6 +203,24 @@ function clientValue(ctx: TemplateContext, field: ClientField): string | null {
   return null;
 }
 
+/** A lawyer's title at the very start of a name, with the name after it. */
+const TITLED = /^(?:עו["״']?ד|עוה["״']?ד|עורך הדין|עורכת הדין)\s+(?=\S)/;
+
+/**
+ * The lawyer's name, without a title the sentence has already said.
+ *
+ * A firm writes "מייפה את כוחו של עוה\"ד [שם העו\"ד]" and signs in as
+ * "עו\"ד דניאל שמעונוב", and the two together read "עוה\"ד עו\"ד דניאל". Neither
+ * side is wrong, so the second copy of the title goes rather than either of
+ * them being told to write it differently. A bracket standing on its own
+ * keeps the title: there the name alone would lose it.
+ */
+function lawyerAfter(before: string, name: string): string {
+  const last = fold(before).split(" ").pop() ?? "";
+  if (!["עוד", "עוהד", "הדינ"].includes(last)) return name;
+  return name.replace(TITLED, "").trim() || name;
+}
+
 export function fillTemplate(body: string, ctx: TemplateContext): Piece[] {
   const pieces: Piece[] = [];
   let last = 0;
@@ -221,9 +239,11 @@ export function fillTemplate(body: string, ctx: TemplateContext): Piece[] {
       case "date":
         value = formatDate(ctx.today);
         break;
-      case "lawyer":
-        value = ctx.lawyerName?.trim() || null;
+      case "lawyer": {
+        const named = ctx.lawyerName?.trim();
+        value = named ? lawyerAfter(body.slice(0, at), named) : null;
         break;
+      }
       case "client_name_and_id": {
         const n = clientValue(ctx, "name");
         const i = clientValue(ctx, "national_id");
