@@ -39,7 +39,7 @@ export function TasksScreen({ onOpenMatter }: { onOpenMatter: (id: string) => vo
     <div className="mx-auto w-full max-w-3xl 2xl:max-w-5xl p-4 sm:p-6">
       <div className="mb-5 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">משימות</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">משימות</h1>
           <p className="text-sm text-muted">
             {loading
               ? "טוען..."

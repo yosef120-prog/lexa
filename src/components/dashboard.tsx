@@ -26,7 +26,7 @@ type Go = {
  * on is a worse version of not showing it.
  */
 export function Dashboard({ go }: { go: Go }) {
-  const { membership, session } = useAuth();
+  const { session } = useAuth();
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [owed, setOwed] = useState<OutstandingIntake[]>([]);
 
@@ -44,8 +44,21 @@ export function Dashboard({ go }: { go: Go }) {
   }, []);
 
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "בוקר טוב" : hour < 18 ? "צהריים טובים" : "ערב טוב";
-  const firstName = (session?.user.user_metadata?.full_name as string | undefined)?.split(" ")[0];
+  const greeting =
+    hour < 12 ? "בוקר טוב" : hour < 18 ? "צהריים טובים" : "ערב טוב";
+  // Under a greeting that changes three times a day, the day itself. A diary
+  // and a deadline are what this screen is about; knowing which day it is is
+  // not decoration.
+  const today = new Intl.DateTimeFormat("he-IL", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jerusalem",
+  }).format(new Date());
+  const firstName = (
+    session?.user.user_metadata?.full_name as string | undefined
+  )?.split(" ")[0];
 
   const needs = snap
     ? [
@@ -87,11 +100,11 @@ export function Dashboard({ go }: { go: Go }) {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-2xl font-bold">
+        <h1 className="font-display text-3xl font-semibold tracking-tight">
           {greeting}
           {firstName ? `, ${firstName}` : ""}
         </h1>
-        <p className="text-sm text-muted">{membership?.org_name}</p>
+        <p className="mt-1 text-sm text-muted">{today}</p>
       </div>
 
       {!snap ? (
@@ -143,10 +156,12 @@ export function Dashboard({ go }: { go: Go }) {
               shows — and the row opens that client's card. */}
           {owed.length > 0 && (
             <div>
-              <h2 className="mb-2 text-xs font-bold tracking-wide text-muted">
+              <h2 className="mb-2.5 text-[11px] font-bold tracking-[0.1em] text-muted">
                 מסמכים שהלקוח עוד לא שלח
               </h2>
-              <Card className="flex flex-col gap-0 p-0">
+              {/* The one thing on this screen somebody has to chase wears a
+                  stripe in the colour of the thing being chased. */}
+              <Card className="flex flex-col gap-0 border-s-[3px] border-s-warning p-0">
                 {owed.map((intake, i) => (
                   <button
                     type="button"
@@ -183,17 +198,40 @@ export function Dashboard({ go }: { go: Go }) {
           )}
 
           <div>
-            <h2 className="mb-2 text-xs font-bold tracking-wide text-muted">המשרד במספרים</h2>
+            <h2 className="mb-2.5 text-[11px] font-bold tracking-[0.1em] text-muted">
+              המשרד במספרים
+            </h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Tile n={snap.matters.open} label="תיקים פתוחים" onClick={go.matters} />
-              <Tile n={snap.clients} label="לקוחות" onClick={go.clients} />
-              <Tile n={snap.tasks.open} label="משימות פתוחות" onClick={go.tasks} />
-              <Tile n={snap.intakes.waiting} label="שאלונים בהמתנה" onClick={go.clients} />
+              <Tile
+                n={snap.matters.open}
+                label="תיקים פתוחים"
+                icon="matters"
+                onClick={go.matters}
+              />
+              <Tile
+                n={snap.clients}
+                label="לקוחות"
+                icon="clients"
+                onClick={go.clients}
+              />
+              <Tile
+                n={snap.tasks.open}
+                label="משימות פתוחות"
+                icon="tasks"
+                onClick={go.tasks}
+              />
+              <Tile
+                n={snap.intakes.waiting}
+                label="שאלונים בהמתנה"
+                icon="intakes"
+                onClick={go.clients}
+              />
             </div>
 
             {(snap.matters.onHold > 0 || snap.matters.closed > 0) && (
               <p className="mt-2 text-xs text-muted">
-                ועוד {snap.matters.onHold} מושהים ו־{snap.matters.closed} סגורים.
+                ועוד {snap.matters.onHold} מושהים ו־{snap.matters.closed}{" "}
+                סגורים.
               </p>
             )}
           </div>
@@ -202,9 +240,12 @@ export function Dashboard({ go }: { go: Go }) {
               screen without the figures rather than a firm that looks broke. */}
           {snap.money && (
             <div>
-              <h2 className="mb-2 text-xs font-bold tracking-wide text-muted">כסף</h2>
+              <h2 className="mb-2.5 text-[11px] font-bold tracking-[0.1em] text-muted">
+                כסף
+              </h2>
               <div className="grid grid-cols-2 gap-3">
                 <Money
+                  dark
                   amount={snap.money.unbilled}
                   label="שעות שטרם חויבו"
                   hint="עבודה שנרשמה ואין עליה דרישת תשלום"
@@ -222,26 +263,97 @@ export function Dashboard({ go }: { go: Go }) {
   );
 }
 
-function Tile({ n, label, onClick }: { n: number; label: string; onClick: () => void }) {
+/** One drawing per count, the same six the navigation uses. */
+const TILE_ICON: Record<string, string> = {
+  matters:
+    "M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
+  clients:
+    "M15.5 20v-1.5a3.5 3.5 0 0 0-3.5-3.5H7a3.5 3.5 0 0 0-3.5 3.5V20M9.5 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5",
+  tasks:
+    "M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM8.5 12l2.5 2.5L16 9.5",
+  intakes:
+    "M9 4h6v2.5H9zM9 5H7a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 11h6",
+};
+
+function Tile({
+  n,
+  label,
+  icon,
+  onClick,
+}: {
+  n: number;
+  label: string;
+  icon: keyof typeof TILE_ICON;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col rounded-lg border border-rule bg-surface p-4 text-start
-                 transition-colors hover:border-brand/40 hover:bg-ground"
+      className="flex flex-col rounded-xl border border-rule/70 bg-surface p-4 text-start
+                 shadow-card transition-colors hover:border-brand/40 hover:bg-ground"
     >
-      <span className="text-3xl font-bold tabular-nums">{n}</span>
-      <span className="mt-0.5 text-sm text-muted">{label}</span>
+      <span
+        aria-hidden
+        className="grid h-8 w-8 place-items-center rounded-lg bg-brand/10 text-brand"
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
+          <path
+            d={TILE_ICON[icon]}
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </span>
+      <span className="mt-3 font-display text-4xl font-semibold leading-none tabular-nums">
+        {n}
+      </span>
+      <span className="mt-1.5 text-sm text-muted">{label}</span>
     </button>
   );
 }
 
-function Money({ amount, label, hint }: { amount: number; label: string; hint?: string }) {
+/**
+ * Money, and the one card in the product on a dark ground.
+ *
+ * Work done and not yet billed is the figure a small firm loses track of, so
+ * it is the figure the eye lands on first — not by being bigger than
+ * everything else, but by being the only thing that is not white.
+ */
+function Money({
+  amount,
+  label,
+  hint,
+  dark,
+}: {
+  amount: number;
+  label: string;
+  hint?: string;
+  dark?: boolean;
+}) {
   return (
-    <div className="flex flex-col rounded-lg border border-rule bg-surface p-4">
-      <span className="text-2xl font-bold tabular-nums">{formatMoney(amount)}</span>
-      <span className="mt-0.5 text-sm text-muted">{label}</span>
-      {hint && <span className="mt-1 text-xs text-muted">{hint}</span>}
+    <div
+      className={`flex flex-col rounded-xl p-4 shadow-card ${
+        dark ? "bg-sidebar text-white" : "border border-rule/70 bg-surface"
+      }`}
+    >
+      <span className="font-display text-3xl font-semibold tabular-nums">
+        {formatMoney(amount)}
+      </span>
+      <span
+        className={`mt-1 text-sm ${dark ? "text-sidebar-soft" : "text-muted"}`}
+      >
+        {label}
+      </span>
+      {hint && (
+        <span
+          className={`mt-1 text-xs ${dark ? "text-sidebar-dim" : "text-muted"}`}
+        >
+          {hint}
+        </span>
+      )}
     </div>
   );
 }

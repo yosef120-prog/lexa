@@ -38,15 +38,20 @@ const ICON: Record<Tab, string> = {
   // A building.
   team: "M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M3 21h18M8 8h3M8 12h3M8 16h3",
   // A folder.
-  matters: "M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
+  matters:
+    "M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
   // Two people.
-  clients: "M15.5 20v-1.5a3.5 3.5 0 0 0-3.5-3.5H7a3.5 3.5 0 0 0-3.5 3.5V20M9.5 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5M20.5 20v-1.5a3.5 3.5 0 0 0-2.6-3.37M15.4 5.2a3.25 3.25 0 0 1 0 6.1",
+  clients:
+    "M15.5 20v-1.5a3.5 3.5 0 0 0-3.5-3.5H7a3.5 3.5 0 0 0-3.5 3.5V20M9.5 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5M20.5 20v-1.5a3.5 3.5 0 0 0-2.6-3.37M15.4 5.2a3.25 3.25 0 0 1 0 6.1",
   // A clipboard with lines.
-  intakes: "M9 4h6v2.5H9zM9 5H7a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 11h6M9 15h4",
+  intakes:
+    "M9 4h6v2.5H9zM9 5H7a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 11h6M9 15h4",
   // A calendar.
-  diary: "M4 7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M8 4v4M16 4v4",
+  diary:
+    "M4 7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M8 4v4M16 4v4",
   // A ticked box.
-  tasks: "M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM8.5 12l2.5 2.5L16 9.5",
+  tasks:
+    "M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM8.5 12l2.5 2.5L16 9.5",
 };
 
 // The firm screen earns its place here. It was reachable only by tapping the
@@ -116,45 +121,152 @@ export function AppShell() {
   }
 
   return (
-    <div className="flex min-h-full flex-col">
-      <header className="border-b border-rule bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3 sm:px-6 sm:pt-4">
-          <div className="flex items-center gap-2 sm:gap-3">
-            {logo ? (
-              <img
-                src={logo}
-                alt=""
-                className="h-7 w-7 shrink-0 rounded object-contain"
-              />
-            ) : (
-              <span className="text-lg font-bold tracking-tight">LEXA</span>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setSettings(false);
-                go("team");
-              }}
-              className={`truncate text-sm underline-offset-4 hover:underline ${
-                tab === "team" && !settings ? "font-semibold text-brand" : "text-muted"
-              }`}
+    <div className="flex min-h-full">
+      {/* The desk, on a desk.
+          Six words in a row along the top is a prototype's navigation: it
+          works, and it says nothing about where you are. A column of them,
+          each with its drawing, is what every system a firm already uses
+          looks like — and on a wide screen the room was always there. Below
+          1024px there is none, so the row of tabs stays. */}
+      <aside
+        className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col bg-sidebar py-5 lg:flex"
+        aria-label="ניווט"
+      >
+        <div className="flex items-center gap-2.5 px-5 pb-5">
+          {logo ? (
+            <img
+              src={logo}
+              alt=""
+              className="h-8 w-8 shrink-0 rounded-lg object-contain"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand
+                         font-display text-base font-bold text-white"
             >
-              {membership.org_name}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {/* The identity line is the first thing to go on a narrow screen:
-                it tells you who you are, which you already know. */}
-            <span className="hidden text-sm text-ink-soft md:inline">
-              {session?.user.email}
-              <span className="mx-1.5 text-rule">·</span>
-              {ROLE_LABEL[membership.role] ?? membership.role}
+              {membership.org_name.trim().charAt(0)}
             </span>
+          )}
+          <span className="text-[17px] font-bold tracking-[0.08em] text-white">
+            LEXA
+          </span>
+        </div>
 
-            {/* Opposite the firm's name, on every screen and at every width.
-                Settings are rare enough that they must be findable without
-                being remembered. */}
+        <p className="border-b border-sidebar-line px-5 pb-5 text-xs leading-relaxed text-sidebar-dim">
+          {membership.org_name}
+        </p>
+
+        <div className="flex flex-col gap-0.5 px-3 pt-3.5">
+          {TABS.map((t) => {
+            const here = tab === t.id && !settings;
+            return (
+              <button
+                type="button"
+                key={t.id}
+                onClick={() => go(t.id)}
+                aria-current={here ? "page" : undefined}
+                className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-start
+                            text-[15px] transition-colors ${
+                              here
+                                ? "bg-brand/20 font-semibold text-white"
+                                : "font-medium text-sidebar-soft hover:bg-white/5 hover:text-white"
+                            }`}
+              >
+                {/* Colour alone would be the only thing saying "you are
+                    here". The bar says it again, in shape. */}
+                {here && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-y-2 -start-3 w-[3px] rounded-e-full bg-accent"
+                  />
+                )}
+                <svg
+                  viewBox="0 0 24 24"
+                  className={`h-[19px] w-[19px] shrink-0 ${here ? "text-accent" : ""}`}
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d={ICON[t.id]}
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setSettings(true)}
+          aria-current={settings ? "page" : undefined}
+          className={`mt-auto mx-3 flex items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm
+                      transition-colors ${
+                        settings
+                          ? "bg-brand/20 font-semibold text-white"
+                          : "text-sidebar-dim hover:bg-white/5 hover:text-white"
+                      }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-[18px] w-[18px] shrink-0"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="3"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          הגדרות המשרד
+        </button>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="border-b border-rule bg-surface">
+          {/* All of this is the sidebar's job once there is a sidebar. */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3 sm:px-6 sm:pt-4 lg:hidden">
+            <div className="flex items-center gap-2 sm:gap-3">
+              {logo ? (
+                <img
+                  src={logo}
+                  alt=""
+                  className="h-7 w-7 shrink-0 rounded object-contain"
+                />
+              ) : (
+                <span className="text-lg font-bold tracking-tight">LEXA</span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSettings(false);
+                  go("team");
+                }}
+                className={`truncate text-sm underline-offset-4 hover:underline ${
+                  tab === "team" && !settings
+                    ? "font-semibold text-brand"
+                    : "text-muted"
+                }`}
+              >
+                {membership.org_name}
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setSettings(true)}
@@ -164,8 +276,19 @@ export function AppShell() {
                 settings ? "text-brand" : "text-ink-soft"
               }`}
             >
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
-                <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8" />
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="3"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                />
                 <path
                   d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
                   stroke="currentColor"
@@ -176,71 +299,92 @@ export function AppShell() {
               </svg>
             </button>
           </div>
-        </div>
 
-        <div className="px-4 pb-3 pt-2 sm:px-6">
-          <SearchBox onOpenMatter={openMatterFrom} onOpenClients={() => go("clients")} />
-        </div>
+          <div className="flex items-center gap-4 px-4 py-3 sm:px-6">
+            <div className="min-w-0 flex-1">
+              <SearchBox
+                onOpenMatter={openMatterFrom}
+                onOpenClients={() => go("clients")}
+              />
+            </div>
+            {/* Who you are signed in as. It tells you what you already know,
+              so it is the first thing to go when the row gets tight. */}
+            <span className="hidden shrink-0 text-sm text-ink-soft lg:inline">
+              {session?.user.email}
+              <span className="mx-1.5 text-rule">·</span>
+              {ROLE_LABEL[membership.role] ?? membership.role}
+            </span>
+          </div>
 
-        <nav className="hidden gap-1 px-6 sm:flex">
-          {TABS.map((t) => (
-            <button
-              type="button"
-              key={t.id}
-              onClick={() => go(t.id)}
-              aria-current={tab === t.id ? "page" : undefined}
-              className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${
-                tab === t.id
-                  ? "border-brand text-brand"
-                  : "border-transparent text-ink-soft hover:text-ink"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
-      </header>
+          <nav className="hidden gap-1 px-6 sm:flex lg:hidden">
+            {TABS.map((t) => (
+              <button
+                type="button"
+                key={t.id}
+                onClick={() => go(t.id)}
+                aria-current={tab === t.id ? "page" : undefined}
+                className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${
+                  tab === t.id
+                    ? "border-brand text-brand"
+                    : "border-transparent text-ink-soft hover:text-ink"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        </header>
 
-      {/* Outside main, and under the header on every tab: a hearing tomorrow is
+        {/* Outside main, and under the header on every tab: a hearing tomorrow is
           not a property of whichever screen happens to be open. */}
-      <ReminderBanner onOpenMatter={openMatterFrom} onOpenClient={openClientFrom} />
+        <ReminderBanner
+          onOpenMatter={openMatterFrom}
+          onOpenClient={openClientFrom}
+        />
 
-      {/* Padded at the bottom so the fixed phone navigation never covers the
+        {/* Padded at the bottom so the fixed phone navigation never covers the
           last row of a list. */}
-      <main className="flex-1 pb-20 sm:pb-0">
-        {settings ? (
-          <SettingsScreen onClose={() => setSettings(false)} />
-        ) : tab === "clients" && openClient ? (
-          <ClientScreen
-            clientId={openClient}
-            onBack={() => setOpenClient(null)}
-            onOpenMatter={openMatterFrom}
-            onOpenIntakes={() => go("intakes")}
-          />
-        ) : tab === "clients" ? (
-          <ClientsScreen onOpenClient={openClientFrom} />
-        ) : tab === "intakes" ? (
-          <QuestionnairesScreen onOpenClient={openClientFrom} />
-        ) : tab === "team" ? (
-          <TeamScreen
-            go={{
-              matters: () => go("matters"),
-              tasks: () => go("tasks"),
-              diary: () => go("diary"),
-              clients: () => go("clients"),
-              client: openClientFrom,
-            }}
-          />
-        ) : tab === "tasks" && !openMatter ? (
-          <TasksScreen onOpenMatter={openMatterFrom} />
-        ) : tab === "diary" && !openMatter ? (
-          <DiaryScreen onOpenMatter={openMatterFrom} />
-        ) : openMatter ? (
-          <MatterScreen matterId={openMatter} onBack={() => setOpenMatter(null)} />
-        ) : (
-          <MattersScreen onGoToClients={() => go("clients")} onOpenMatter={setOpenMatter} />
-        )}
-      </main>
+        <main className="flex-1 pb-20 sm:pb-0">
+          {settings ? (
+            <SettingsScreen onClose={() => setSettings(false)} />
+          ) : tab === "clients" && openClient ? (
+            <ClientScreen
+              clientId={openClient}
+              onBack={() => setOpenClient(null)}
+              onOpenMatter={openMatterFrom}
+              onOpenIntakes={() => go("intakes")}
+            />
+          ) : tab === "clients" ? (
+            <ClientsScreen onOpenClient={openClientFrom} />
+          ) : tab === "intakes" ? (
+            <QuestionnairesScreen onOpenClient={openClientFrom} />
+          ) : tab === "team" ? (
+            <TeamScreen
+              go={{
+                matters: () => go("matters"),
+                tasks: () => go("tasks"),
+                diary: () => go("diary"),
+                clients: () => go("clients"),
+                client: openClientFrom,
+              }}
+            />
+          ) : tab === "tasks" && !openMatter ? (
+            <TasksScreen onOpenMatter={openMatterFrom} />
+          ) : tab === "diary" && !openMatter ? (
+            <DiaryScreen onOpenMatter={openMatterFrom} />
+          ) : openMatter ? (
+            <MatterScreen
+              matterId={openMatter}
+              onBack={() => setOpenMatter(null)}
+            />
+          ) : (
+            <MattersScreen
+              onGoToClients={() => go("clients")}
+              onOpenMatter={setOpenMatter}
+            />
+          )}
+        </main>
+      </div>
 
       <nav
         className="fixed inset-x-0 bottom-0 z-30 flex border-t border-rule bg-surface
@@ -255,10 +399,17 @@ export function AppShell() {
             aria-current={tab === t.id ? "page" : undefined}
             className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5
                         border-t-2 px-0.5 text-xs font-semibold ${
-                          tab === t.id ? "border-brand text-brand" : "border-transparent text-muted"
+                          tab === t.id
+                            ? "border-brand text-brand"
+                            : "border-transparent text-muted"
                         }`}
           >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              aria-hidden="true"
+            >
               <path
                 d={ICON[t.id]}
                 stroke="currentColor"

@@ -26,7 +26,26 @@
      thing on the page was the most urgent one. */
   --color-warning: #845b12;
 
+  /* The sidebar, and the only place in the product with a dark ground.
+     Every value here clears 4.5:1 against it. */
+  --color-sidebar: #11293f;
+  --color-sidebar-soft: #b9c9d8;
+  --color-sidebar-dim: #8fa3b6;
+  --color-sidebar-line: #1d3a53;
+  /* The brand, lightened until it reads on that dark ground. */
+  --color-accent: #2ea39a;
+
   --font-sans: "Assistant", ui-sans-serif, system-ui, sans-serif;
+  /* Frank Ruhl is the Hebrew serif of the press and the courts, and the one
+     thing that makes a screen of forms read as a law office. Headings and
+     figures only: it is not a face to set paragraphs in. */
+  --font-display: "Frank Ruhl Libre", ui-serif, Georgia, serif;
+
+  /* A card is lifted off the ground rather than drawn onto it. Two shadows:
+     a hairline that does the work a border used to, and a wide soft one that
+     puts the card above the page. */
+  --shadow-card:
+    0 1px 2px rgba(21, 34, 42, 0.05), 0 10px 30px -24px rgba(21, 34, 42, 0.5);
 }
 
 html,
@@ -57,7 +76,9 @@ button:disabled {
 /* Every text field, wherever it was written. Unlayered, so it wins over the
    utility class, and the focus colour is restored on the next rule rather
    than lost. */
-input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+    [type="range"]
+  ),
 select,
 textarea {
   border-color: var(--color-rule-strong);

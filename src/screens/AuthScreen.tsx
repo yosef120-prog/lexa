@@ -103,7 +103,7 @@ export function AuthScreen() {
     <Centered>
       <div className="flex flex-col gap-6">
         <div className="text-center">
-          <h1 className="text-3xl font-bold tracking-tight">LEXA</h1>
+          <h1 className="font-display text-3xl font-bold tracking-[0.08em]">LEXA</h1>
           <p className="mt-1 text-sm text-muted">ניהול משרד עורכי דין</p>
         </div>
 

@@ -1,11 +1,17 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+} from "react";
 
 export function Button({
   children,
   variant = "primary",
   className = "",
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "ghost";
+}) {
   const base =
     "inline-flex items-center justify-center rounded-md px-4 py-2.5 text-sm font-semibold " +
     "transition-colors disabled:cursor-not-allowed disabled:opacity-60 " +
@@ -50,7 +56,10 @@ export function Card({
   id?: string;
 }) {
   return (
-    <div id={id} className={`rounded-lg border border-rule bg-surface p-6 ${className}`}>
+    <div
+      id={id}
+      className={`rounded-xl border border-rule/70 bg-surface p-6 shadow-card ${className}`}
+    >
       {children}
     </div>
   );
@@ -59,7 +68,10 @@ export function Card({
 /** Errors say what went wrong, in the user's language, with no apology. */
 export function ErrorNote({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
+    <p
+      className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger"
+      role="alert"
+    >
       {children}
     </p>
   );

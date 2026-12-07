@@ -194,7 +194,7 @@ function MatterHeader({
     <Card className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="font-mono text-sm text-muted">#{matter.ref_no}</span>
-        <h1 className="text-2xl font-bold">{matter.name}</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">{matter.name}</h1>
       </div>
 
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">

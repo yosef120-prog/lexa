@@ -102,7 +102,7 @@ export function ClientScreen({
         <Card className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="text-2xl font-bold">{client.name}</h1>
+              <h1 className="font-display text-3xl font-semibold tracking-tight">{client.name}</h1>
               <span className="rounded-full bg-ground px-2.5 py-1 text-xs font-semibold text-ink-soft">
                 {client.kind === "company" ? "חברה" : "אדם פרטי"}
               </span>

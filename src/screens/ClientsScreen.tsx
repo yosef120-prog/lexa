@@ -42,7 +42,7 @@ export function ClientsScreen({ onOpenClient }: { onOpenClient: (id: string) => 
     <div className="mx-auto w-full max-w-3xl 2xl:max-w-5xl p-4 sm:p-6">
       <div className="mb-5 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">לקוחות</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">לקוחות</h1>
           <p className="text-sm text-muted">
             {loading ? "טוען..." : count(clients.length, "לקוח אחד במשרד", "לקוחות במשרד")}
           </p>

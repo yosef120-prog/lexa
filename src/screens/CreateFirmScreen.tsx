@@ -40,7 +40,7 @@ export function CreateFirmScreen() {
     <div className="flex min-h-full items-center justify-center p-6">
       <div className="flex w-full max-w-md flex-col gap-6">
         <div className="text-center">
-          <h1 className="text-2xl font-bold">כמעט שם</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">כמעט שם</h1>
           <p className="mt-1 text-sm text-ink-soft">
             נותר להקים את המשרד. אתה תהיה הבעלים שלו.
           </p>

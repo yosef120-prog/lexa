@@ -68,7 +68,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
         ← חזרה
       </Button>
 
-      <h1 className="mb-5 text-2xl font-bold">הגדרות המשרד</h1>
+      <h1 className="mb-5 font-display text-3xl font-semibold tracking-tight">הגדרות המשרד</h1>
 
       {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
 
