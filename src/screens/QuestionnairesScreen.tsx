@@ -108,7 +108,7 @@ export function QuestionnairesScreen({ onOpenClient }: { onOpenClient: (id: stri
   ].filter((g) => g.rows.length > 0);
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-3xl 2xl:max-w-5xl p-4 sm:p-6">
       <div className="mb-5">
         <h1 className="text-2xl font-bold">שאלונים</h1>
         <p className="text-sm text-muted">

@@ -8,13 +8,23 @@
   --color-surface: #ffffff;
   --color-ink: #15222a;
   --color-ink-soft: #4a5d68;
-  --color-muted: #74838c;
+  /* 5.4:1 on white and 4.8:1 on the cream ground. The old value was 3.5:1,
+     which is below the floor for body text and was carrying nearly every
+     secondary label in the product. */
+  --color-muted: #5c6c75;
   --color-rule: #ddd8cb;
+  /* A border is decoration around a card and information around a field: it
+     is the only thing saying "type here". 3.6:1, over the 3:1 a control
+     boundary needs; the soft rule above stays for cards. */
+  --color-rule-strong: #8e8672;
   --color-brand: #0e6e6e;
   --color-brand-dark: #0a5757;
   --color-navy: #1b3a5c;
   --color-danger: #9c2f2f;
-  --color-warning: #9a6c15;
+  /* Warning is the colour of the one thing on the screen the firm has to act
+     on. The old value read 4.1:1 on the cream ground — the least legible
+     thing on the page was the most urgent one. */
+  --color-warning: #845b12;
 
   --font-sans: "Assistant", ui-sans-serif, system-ui, sans-serif;
 }
@@ -29,4 +39,45 @@ body {
   background: var(--color-ground);
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+/* Tailwind 4 gives a button the arrow cursor rather than the hand. Nothing in
+   the product looks broken because of it, which is exactly why it went
+   unnoticed: every clickable thing simply felt dead under the mouse. */
+button:not(:disabled),
+summary,
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Every text field, wherever it was written. Unlayered, so it wins over the
+   utility class, and the focus colour is restored on the next rule rather
+   than lost. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+select,
+textarea {
+  border-color: var(--color-rule-strong);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--color-brand);
+}
+
+/* Colour fades only, but somebody who asked the system for stillness asked
+   everything, not everything except this. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

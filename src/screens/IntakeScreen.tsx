@@ -468,7 +468,7 @@ function Question({
                 key={v}
                 type="button"
                 onClick={() => onValue(v)}
-                className={`flex-1 rounded-md px-3 py-2.5 text-sm font-semibold ${
+                className={`min-h-11 flex-1 rounded-md px-3 py-2.5 text-sm font-semibold ${
                   value === v ? "bg-brand text-white" : "bg-ground text-ink-soft"
                 }`}
               >
@@ -489,7 +489,7 @@ function Question({
                 key={o}
                 type="button"
                 onClick={() => onValue(o)}
-                className={`rounded-md px-3 py-2.5 text-start text-sm font-semibold ${
+                className={`min-h-11 rounded-md px-3 py-2.5 text-start text-sm font-semibold ${
                   value === o ? "bg-brand text-white" : "bg-ground text-ink-soft"
                 }`}
               >
@@ -513,7 +513,7 @@ function Question({
                   key={o}
                   type="button"
                   onClick={() => onValue(on ? chosen.filter((c) => c !== o) : [...chosen, o])}
-                  className={`rounded-md px-3 py-2.5 text-start text-sm font-semibold ${
+                  className={`min-h-11 rounded-md px-3 py-2.5 text-start text-sm font-semibold ${
                     on ? "bg-brand text-white" : "bg-ground text-ink-soft"
                   }`}
                 >
@@ -671,7 +671,7 @@ function Question({
                   somebody photographing three documents should not lose the
                   first two because the third failed. */}
               <label
-                className={`block cursor-pointer rounded-md border border-dashed border-rule
+                className={`block cursor-pointer rounded-md border border-dashed border-rule-strong
                             px-3 py-4 text-center text-sm font-semibold ${
                               uploading ? "text-muted" : "text-brand"
                             }`}
@@ -706,20 +706,24 @@ function Question({
                   them the only way past a document you do not have is to
                   abandon the form, and then the firm chases you anyway. */}
               {files.length === 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                /* A thumb needs 44px and 8px of clear air. These two are
+                   pressed more than anything else on the form — they are what
+                   somebody taps six times on the way through — and they were
+                   28px tall and 6px apart. */
+                <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => onFileStatus("later")}
-                    className="rounded-md bg-ground px-2.5 py-1.5 text-xs font-semibold text-ink-soft
-                               hover:bg-rule/60"
+                    className="inline-flex min-h-11 items-center rounded-md bg-ground px-3 text-sm
+                               font-semibold text-ink-soft hover:bg-rule/60"
                   >
                     אין לי כרגע — אשלח בהמשך
                   </button>
                   <button
                     type="button"
                     onClick={() => onFileStatus("not_applicable")}
-                    className="rounded-md bg-ground px-2.5 py-1.5 text-xs font-semibold text-ink-soft
-                               hover:bg-rule/60"
+                    className="inline-flex min-h-11 items-center rounded-md bg-ground px-3 text-sm
+                               font-semibold text-ink-soft hover:bg-rule/60"
                   >
                     לא רלוונטי עבורי
                   </button>

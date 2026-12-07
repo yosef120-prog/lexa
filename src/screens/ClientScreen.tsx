@@ -80,7 +80,7 @@ export function ClientScreen({
   if (!client) return <div className="p-6 text-sm text-muted">הלקוח לא נמצא.</div>;
 
   return (
-    <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-5xl 2xl:max-w-6xl p-4 sm:p-6">
       <Button variant="ghost" onClick={onBack} className="mb-3 px-0">
         ← כל הלקוחות
       </Button>

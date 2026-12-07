@@ -36,7 +36,7 @@ export function TasksScreen({ onOpenMatter }: { onOpenMatter: (id: string) => vo
   const rest = tasks.filter((t) => !isOverdue(t.due_date));
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-3xl 2xl:max-w-5xl p-4 sm:p-6">
       <div className="mb-5 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">משימות</h1>

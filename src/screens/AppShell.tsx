@@ -22,6 +22,33 @@ const ROLE_LABEL: Record<string, string> = {
 
 type Tab = "matters" | "tasks" | "diary" | "clients" | "intakes" | "team";
 
+/**
+ * One drawing per destination, for the phone's bar.
+ *
+ * Six words at eleven pixels in a row is a wall of Hebrew, and the eye reads
+ * none of it: it counts positions instead. A shape is recognised before it is
+ * read, which is the whole point of a bar you tap without looking. The label
+ * stays under it — an icon alone is a guess — and goes up to twelve pixels.
+ *
+ * Drawn here rather than pulled from a library: six outlines at one stroke
+ * width are not worth a dependency, and they match the gear already in the
+ * header.
+ */
+const ICON: Record<Tab, string> = {
+  // A building.
+  team: "M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M3 21h18M8 8h3M8 12h3M8 16h3",
+  // A folder.
+  matters: "M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
+  // Two people.
+  clients: "M15.5 20v-1.5a3.5 3.5 0 0 0-3.5-3.5H7a3.5 3.5 0 0 0-3.5 3.5V20M9.5 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5M20.5 20v-1.5a3.5 3.5 0 0 0-2.6-3.37M15.4 5.2a3.25 3.25 0 0 1 0 6.1",
+  // A clipboard with lines.
+  intakes: "M9 4h6v2.5H9zM9 5H7a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 11h6M9 15h4",
+  // A calendar.
+  diary: "M4 7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M8 4v4M16 4v4",
+  // A ticked box.
+  tasks: "M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM8.5 12l2.5 2.5L16 9.5",
+};
+
 // The firm screen earns its place here. It was reachable only by tapping the
 // firm's name in the header, which is fine on a desktop and invisible on a
 // phone — and it holds the questionnaire builder, which is not a once-a-year
@@ -226,10 +253,20 @@ export function AppShell() {
             key={t.id}
             onClick={() => go(t.id)}
             aria-current={tab === t.id ? "page" : undefined}
-            className={`flex-1 border-t-2 px-0.5 py-3 text-[11px] font-semibold ${
-              tab === t.id ? "border-brand text-brand" : "border-transparent text-muted"
-            }`}
+            className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5
+                        border-t-2 px-0.5 text-xs font-semibold ${
+                          tab === t.id ? "border-brand text-brand" : "border-transparent text-muted"
+                        }`}
           >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
+              <path
+                d={ICON[t.id]}
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
             {t.label}
           </button>
         ))}

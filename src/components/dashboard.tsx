@@ -231,7 +231,7 @@ function Tile({ n, label, onClick }: { n: number; label: string; onClick: () => 
                  transition-colors hover:border-brand/40 hover:bg-ground"
     >
       <span className="text-3xl font-bold tabular-nums">{n}</span>
-      <span className="mt-0.5 text-xs text-muted">{label}</span>
+      <span className="mt-0.5 text-sm text-muted">{label}</span>
     </button>
   );
 }
@@ -240,7 +240,7 @@ function Money({ amount, label, hint }: { amount: number; label: string; hint?: 
   return (
     <div className="flex flex-col rounded-lg border border-rule bg-surface p-4">
       <span className="text-2xl font-bold tabular-nums">{formatMoney(amount)}</span>
-      <span className="mt-0.5 text-xs text-muted">{label}</span>
+      <span className="mt-0.5 text-sm text-muted">{label}</span>
       {hint && <span className="mt-1 text-xs text-muted">{hint}</span>}
     </div>
   );
