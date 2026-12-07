@@ -44,10 +44,10 @@ export function WhatsAppPanel() {
     <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-bold">שליחה מוואטסאפ של המשרד</h3>
+          <h3 className="text-base font-semibold">שליחה מוואטסאפ של המשרד</h3>
           <p className="mt-1 text-sm text-ink-soft">
-            בלי חיבור, כפתור הוואטסאפ פותח את האפליקציה עם ההודעה מוכנה. עם חיבור, ההודעה יוצאת
-            מהמספר של המשרד בלי לעבור אפליקציה.
+            בלי חיבור, כפתור הוואטסאפ פותח את האפליקציה עם ההודעה מוכנה. עם
+            חיבור, ההודעה יוצאת מהמספר של המשרד בלי לעבור אפליקציה.
           </p>
         </div>
         {connection && !editing && (
@@ -149,11 +149,15 @@ function Connected({
       )}
       {connection.last_ok_at && !connection.last_error && (
         <p className="text-xs text-muted">
-          שליחה אחרונה הצליחה ב־{new Date(connection.last_ok_at).toLocaleString("he-IL")}
+          שליחה אחרונה הצליחה ב־
+          {new Date(connection.last_ok_at).toLocaleString("he-IL")}
         </p>
       )}
 
-      <form onSubmit={test} className="flex flex-col gap-2 border-t border-rule pt-3">
+      <form
+        onSubmit={test}
+        className="flex flex-col gap-2 border-t border-rule pt-3"
+      >
         <Field
           label="שלח הודעת בדיקה"
           value={testTo}
@@ -218,7 +222,10 @@ function ConnectForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 border-t border-rule pt-3">
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-3 border-t border-rule pt-3"
+    >
       <ol className="flex list-inside list-decimal flex-col gap-1 text-sm text-ink-soft">
         <li>
           פתח חשבון ב־
@@ -267,14 +274,17 @@ function ConnectForm({
 
       {/* Said before the token is pasted, not after. */}
       <p className="rounded-md bg-warning/10 px-3 py-2 text-xs">
-        הטוקן הזה הוא שליטה מלאה בוואטסאפ שתחבר — מי שמחזיק בו יכול לקרוא ולכתוב בשם המשרד.
-        חבר חשבון ייעודי למשרד ולא מספר פרטי.
+        הטוקן הזה הוא שליטה מלאה בוואטסאפ שתחבר — מי שמחזיק בו יכול לקרוא ולכתוב
+        בשם המשרד. חבר חשבון ייעודי למשרד ולא מספר פרטי.
       </p>
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
       <div className="flex gap-2">
-        <Button type="submit" disabled={busy || !instanceId.trim() || !apiToken.trim()}>
+        <Button
+          type="submit"
+          disabled={busy || !instanceId.trim() || !apiToken.trim()}
+        >
           {busy ? "שומר..." : existing ? "עדכן חיבור" : "חבר"}
         </Button>
         {onCancel && (

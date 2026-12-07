@@ -48,13 +48,12 @@ export function MfaPanel() {
   }
 
   return (
-    <Card className="mt-5 flex flex-col gap-3">
+    <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-bold">אימות דו־שלבי</h2>
-          <p className="mt-1 text-sm text-ink-soft">
-            קוד מהטלפון בנוסף לסיסמה. בלעדיו, סיסמה אחת היא כל מה שמפריד בין מחשב שנגנב לבין
-            כל תיקי הלקוחות.
+          <p className="text-sm text-ink-soft">
+            קוד מהטלפון בנוסף לסיסמה. בלעדיו, סיסמה אחת היא כל מה שמפריד בין
+            מחשב שנגנב לבין כל תיקי הלקוחות.
           </p>
         </div>
         {active.length > 0 && (
@@ -126,7 +125,10 @@ function EnrolmentSteps({
   }
 
   return (
-    <form onSubmit={confirm} className="flex flex-col gap-3 border-t border-rule pt-3">
+    <form
+      onSubmit={confirm}
+      className="flex flex-col gap-3 border-t border-rule pt-3"
+    >
       <ol className="flex list-inside list-decimal flex-col gap-1 text-sm text-ink-soft">
         <li>התקן אפליקציית אימות — Google Authenticator, Authy או דומה.</li>
         <li>סרוק את הקוד.</li>
@@ -148,10 +150,15 @@ function EnrolmentSteps({
         onClick={() => setShowSecret((s) => !s)}
         className="self-center text-xs text-brand underline underline-offset-2"
       >
-        {showSecret ? "הסתר את הקוד הידני" : "מגדיר מהטלפון עצמו? הקלד קוד במקום לסרוק"}
+        {showSecret
+          ? "הסתר את הקוד הידני"
+          : "מגדיר מהטלפון עצמו? הקלד קוד במקום לסרוק"}
       </button>
       {showSecret && (
-        <code className="select-all break-all rounded-md bg-ground p-2 text-center text-xs" dir="ltr">
+        <code
+          className="select-all break-all rounded-md bg-ground p-2 text-center text-xs"
+          dir="ltr"
+        >
           {enrolment.secret}
         </code>
       )}
@@ -171,7 +178,10 @@ function EnrolmentSteps({
       {error && <ErrorNote>{error}</ErrorNote>}
 
       <div className="flex gap-2">
-        <Button type="submit" disabled={busy || code.replace(/\s/g, "").length < 6}>
+        <Button
+          type="submit"
+          disabled={busy || code.replace(/\s/g, "").length < 6}
+        >
           {busy ? "מאמת..." : "אשר והפעל"}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>
@@ -182,7 +192,13 @@ function EnrolmentSteps({
   );
 }
 
-function FactorRow({ factor, onChanged }: { factor: Factor; onChanged: () => void }) {
+function FactorRow({
+  factor,
+  onChanged,
+}: {
+  factor: Factor;
+  onChanged: () => void;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -234,7 +250,11 @@ function FactorRow({ factor, onChanged }: { factor: Factor; onChanged: () => voi
             >
               {busy ? "מכבה..." : "כבה בכל זאת"}
             </button>
-            <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setConfirming(false)}
+            >
               השאר פעיל
             </Button>
           </div>

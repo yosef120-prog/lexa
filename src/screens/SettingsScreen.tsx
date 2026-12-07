@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { useAuth } from "@/lib/auth";
 import {
   createInvitation,
@@ -68,11 +74,20 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
         ← חזרה
       </Button>
 
-      <h1 className="mb-5 font-display text-3xl font-semibold tracking-tight">הגדרות המשרד</h1>
+      <h1 className="mb-5 font-display text-3xl font-semibold tracking-tight">
+        הגדרות המשרד
+      </h1>
 
-      {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
+      {error && (
+        <div className="mb-4">
+          <ErrorNote>{error}</ErrorNote>
+        </div>
+      )}
 
-      <Section title="החשבון שלי">
+      <Section
+        title="החשבון שלי"
+        hint="השם שלך כפי שהוא מופיע בתיקים, והיציאה מהמערכת."
+      >
         <MyAccount
           fullName={(session?.user.user_metadata?.full_name as string) ?? ""}
           email={session?.user.email ?? ""}
@@ -83,7 +98,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
       </Section>
 
       {firm && isOwner && (
-        <Section title="זהות המשרד">
+        <Section title="זהות המשרד" hint="מה שהלקוח רואה: הלוגו והשם.">
           <FirmIdentity
             firm={firm}
             onChanged={async () => {
@@ -95,7 +110,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
         </Section>
       )}
 
-      <Section title="משתמשים והרשאות">
+      <Section title="משתמשים והרשאות" hint="מי נכנס למשרד, ומה מותר לכל אחד.">
         <Card className="p-0">
           <ul className="flex flex-col divide-y divide-rule">
             {members.map((m) => (
@@ -132,7 +147,9 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
 
         {isOwner && invites.length > 0 && (
           <div className="mt-3">
-            <h3 className="mb-1.5 text-xs font-bold tracking-wide text-muted">הזמנות פתוחות</h3>
+            <h3 className="mb-1.5 text-sm font-semibold text-ink-soft">
+              הזמנות פתוחות
+            </h3>
             <Card className="p-0">
               <ul className="flex flex-col divide-y divide-rule">
                 {invites.map((inv) => (
@@ -145,18 +162,23 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
       </Section>
 
       {isOwner && (
-        <Section title="וואטסאפ">
-          <WhatsAppPanel />
-          <AiPanel />
+        <Section
+          title="חיבורים"
+          hint="שירותים חיצוניים שהמשרד מחבר לעצמו. שניהם לא חובה."
+        >
+          <div className="flex flex-col gap-4">
+            <WhatsAppPanel />
+            <AiPanel />
+          </div>
         </Section>
       )}
 
-      <Section title="אבטחה">
+      <Section title="אבטחה" hint="קוד מהטלפון בנוסף לסיסמה.">
         <MfaPanel />
       </Section>
 
       {isOwner && (
-        <Section title="נתונים">
+        <Section title="הנתונים שלך" hint="הכל יוצא בקובץ אחד, בכל רגע.">
           <ExportPanel />
         </Section>
       )}
@@ -216,7 +238,10 @@ function MyAccount({
         </Button>
       </div>
 
-      <form onSubmit={save} className="flex flex-col gap-2 border-t border-rule pt-3">
+      <form
+        onSubmit={save}
+        className="flex flex-col gap-2 border-t border-rule pt-3"
+      >
         <Field
           label="השם שלי"
           value={name}
@@ -237,16 +262,33 @@ function MyAccount({
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="mb-7">
-      <h2 className="mb-2 text-xs font-bold tracking-wide text-muted">{title}</h2>
+    <section className="mb-8">
+      <div className="mb-3 border-b border-rule/70 pb-2">
+        <h2 className="font-display text-lg font-semibold">{title}</h2>
+        {hint && <p className="mt-0.5 text-sm text-muted">{hint}</p>}
+      </div>
       {children}
     </section>
   );
 }
 
-function FirmIdentity({ firm, onChanged }: { firm: Firm; onChanged: () => Promise<void> }) {
+function FirmIdentity({
+  firm,
+  onChanged,
+}: {
+  firm: Firm;
+  onChanged: () => Promise<void>;
+}) {
   const [name, setName] = useState(firm.name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -287,18 +329,37 @@ function FirmIdentity({ firm, onChanged }: { firm: Firm; onChanged: () => Promis
       <div className="flex items-center gap-4">
         {/* Shown against white, because that is the ground it will sit on in
             the client's form and in a printed filing. */}
-        <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-rule bg-white">
+        <div
+          className={`flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ${
+            url
+              ? "border border-rule"
+              : "border-2 border-dashed border-rule-strong"
+          }`}
+        >
           {url ? (
-            <img src={url} alt="לוגו המשרד" className="max-h-full max-w-full object-contain" />
+            <img
+              src={url}
+              alt="לוגו המשרד"
+              className="max-h-full max-w-full object-contain"
+            />
           ) : (
-            <span className="text-xs text-muted">אין לוגו</span>
+            <span className="text-xs text-muted">ריק</span>
           )}
         </div>
 
-        <div className="flex flex-col gap-1">
-          <label className="cursor-pointer text-sm font-semibold text-brand underline underline-offset-2">
+        <div className="flex flex-col items-start gap-1.5">
+          <label
+            className="inline-flex min-h-10 cursor-pointer items-center rounded-md border border-brand/35
+                       bg-brand/5 px-3 text-sm font-semibold text-brand hover:bg-brand/10"
+          >
             {busy ? "מעלה..." : url ? "החלף לוגו" : "העלה לוגו"}
-            <input type="file" accept="image/*" className="hidden" onChange={pick} disabled={busy} />
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={pick}
+              disabled={busy}
+            />
           </label>
           {url && (
             <button
@@ -312,7 +373,9 @@ function FirmIdentity({ firm, onChanged }: { firm: Firm; onChanged: () => Promis
               הסר
             </button>
           )}
-          <span className="text-xs text-muted">PNG, JPG, WEBP או SVG. עד 2 מ״ב.</span>
+          <span className="text-xs text-muted">
+            PNG, JPG, WEBP או SVG. עד 2 מ״ב.
+          </span>
         </div>
       </div>
 
@@ -335,7 +398,11 @@ function FirmIdentity({ firm, onChanged }: { firm: Firm; onChanged: () => Promis
           disabled={busy || !name.trim() || name.trim() === firm.name}
           className="self-start"
         >
-          {busy ? "שומר..." : name.trim() === firm.name ? "השם נשמר" : "שמור שם"}
+          {busy
+            ? "שומר..."
+            : name.trim() === firm.name
+              ? "השם נשמר"
+              : "שמור שם"}
         </Button>
       </form>
     </Card>
@@ -371,12 +438,16 @@ function MemberRow({
   }
 
   return (
-    <li className="flex flex-col gap-2 px-4 py-3">
+    <li className="flex flex-col gap-2 px-5 py-3.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-semibold">
             {m.profile?.full_name || m.profile?.email || "—"}
-            {isMe && <span className="mr-1.5 text-xs font-normal text-muted">(אני)</span>}
+            {isMe && (
+              <span className="mr-1.5 text-xs font-normal text-muted">
+                (אני)
+              </span>
+            )}
           </span>
           {m.profile?.email && (
             <span className="truncate text-xs text-muted" dir="ltr">
@@ -390,15 +461,19 @@ function MemberRow({
             <select
               value={m.role}
               disabled={busy}
-              onChange={(e) => act(() => setMemberRole(m.user_id, e.target.value as OrgRole))}
+              onChange={(e) =>
+                act(() => setMemberRole(m.user_id, e.target.value as OrgRole))
+              }
               className="rounded-md border border-rule bg-surface px-2 py-1 text-xs font-semibold
                          outline-none focus:border-brand disabled:opacity-50"
             >
-              {(["owner", "lawyer", "intern", "secretary"] as OrgRole[]).map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABEL[r]}
-                </option>
-              ))}
+              {(["owner", "lawyer", "intern", "secretary"] as OrgRole[]).map(
+                (r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABEL[r]}
+                  </option>
+                ),
+              )}
             </select>
             {!isMe && !confirming && (
               <button
@@ -424,7 +499,8 @@ function MemberRow({
           {/* What survives is the part worth saying: removing somebody takes
               away access, it does not unpick the work they did. */}
           <p className="text-xs text-ink-soft">
-            הגישה שלו למשרד תיפסק. התיקים, הרישומים והמסמכים שיצר נשארים כפי שהם.
+            הגישה שלו למשרד תיפסק. התיקים, הרישומים והמסמכים שיצר נשארים כפי
+            שהם.
           </p>
           <div className="flex gap-2">
             <button
@@ -486,8 +562,8 @@ function InviteForm({
         <div>
           <h3 className="text-lg font-bold">ההזמנה מוכנה</h3>
           <p className="text-sm text-ink-soft">
-            שלח את הקישור ל־<span dir="ltr">{email}</span>. הוא תקף שבוע, ורק אותה כתובת יכולה
-            להשתמש בו.
+            שלח את הקישור ל־<span dir="ltr">{email}</span>. הוא תקף שבוע, ורק
+            אותה כתובת יכולה להשתמש בו.
           </p>
         </div>
         <CopyLink link={link} />
@@ -549,22 +625,31 @@ function InviteForm({
   );
 }
 
-function InviteRow({ invite, onChanged }: { invite: Invitation; onChanged: () => void }) {
+function InviteRow({
+  invite,
+  onChanged,
+}: {
+  invite: Invitation;
+  onChanged: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
 
-  const daysLeft = Math.ceil((new Date(invite.expires_at).getTime() - Date.now()) / 86_400_000);
+  const daysLeft = Math.ceil(
+    (new Date(invite.expires_at).getTime() - Date.now()) / 86_400_000,
+  );
 
   return (
-    <li className="flex flex-col gap-2 px-4 py-3">
+    <li className="flex flex-col gap-2 px-5 py-3.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-semibold" dir="ltr">
             {invite.email}
           </span>
           <span className="text-xs text-muted">
-            {ROLE_LABEL[invite.role]} · {daysLeft > 0 ? `תקף עוד ${daysLeft} ימים` : "פג"}
+            {ROLE_LABEL[invite.role]} ·{" "}
+            {daysLeft > 0 ? `תקף עוד ${daysLeft} ימים` : "פג"}
           </span>
         </div>
         <div className="flex shrink-0 gap-1">

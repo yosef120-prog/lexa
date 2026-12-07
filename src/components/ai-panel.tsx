@@ -46,10 +46,10 @@ export function AiPanel() {
     <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-bold">חיפוש AI במסמכים</h3>
+          <h3 className="text-base font-semibold">חיפוש AI במסמכים</h3>
           <p className="mt-1 text-sm text-ink-soft">
-            החיפוש הרגיל מוצא מילים בקבצים שיש בהם טקסט. חיפוש AI קורא גם תמונות וסריקות ועונה על
-            שאלה — ועולה כסף בכל שאלה.
+            החיפוש הרגיל מוצא מילים בקבצים שיש בהם טקסט. חיפוש AI קורא גם תמונות
+            וסריקות ועונה על שאלה — ועולה כסף בכל שאלה.
           </p>
         </div>
         {connection && !editing && (
@@ -112,7 +112,8 @@ function Connected({
       )}
       {connection.last_ok_at && !connection.last_error && (
         <p className="text-xs text-muted">
-          חיפוש אחרון הצליח ב־{new Date(connection.last_ok_at).toLocaleString("he-IL")}
+          חיפוש אחרון הצליח ב־
+          {new Date(connection.last_ok_at).toLocaleString("he-IL")}
         </p>
       )}
 
@@ -165,7 +166,10 @@ function ConnectForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 border-t border-rule pt-3">
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-3 border-t border-rule pt-3"
+    >
       <ol className="flex list-inside list-decimal flex-col gap-1 text-sm text-ink-soft">
         <li>
           פתח חשבון ב־
@@ -216,8 +220,8 @@ function ConnectForm({
 
       {/* Said before the key is pasted, not after. */}
       <p className="rounded-md bg-warning/10 px-3 py-2 text-xs">
-        חיפוש AI שולח את המסמכים של הלקוח לשרתי Anthropic כדי לענות על השאלה. ודא שזה מתיישב עם
-        חובת הסודיות שלך כלפי הלקוח לפני שאתה מפעיל.
+        חיפוש AI שולח את המסמכים של הלקוח לשרתי Anthropic כדי לענות על השאלה.
+        ודא שזה מתיישב עם חובת הסודיות שלך כלפי הלקוח לפני שאתה מפעיל.
       </p>
 
       {error && <ErrorNote>{error}</ErrorNote>}

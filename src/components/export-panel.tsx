@@ -46,9 +46,9 @@ export function ExportPanel() {
   return (
     <Card className="flex flex-col gap-3">
       <div>
-        <h2 className="font-display text-lg font-semibold">ייצוא נתוני המשרד</h2>
-        <p className="mt-1 text-sm text-ink-soft">
-          כל מה ששמור כאן, בקובץ אחד. אין נעילה — הנתונים שלך ואפשר לקחת אותם בכל רגע.
+        <p className="text-sm text-ink-soft">
+          כל מה ששמור כאן, בקובץ אחד. אין נעילה — הנתונים שלך ואפשר לקחת אותם
+          בכל רגע.
         </p>
       </div>
 
@@ -68,8 +68,11 @@ export function ExportPanel() {
       {data && (
         <>
           <p className="text-sm">
-            הורדו <span className="font-semibold">{rowCount.toLocaleString("he-IL")}</span> רשומות
-            מ־{Object.keys(data.tables).length} טבלאות.
+            הורדו{" "}
+            <span className="font-semibold">
+              {rowCount.toLocaleString("he-IL")}
+            </span>{" "}
+            רשומות מ־{Object.keys(data.tables).length} טבלאות.
           </p>
 
           <div className="border-t border-rule pt-3">
@@ -100,8 +103,8 @@ export function ExportPanel() {
       {/* Said here rather than discovered later by someone who assumed
           otherwise. The record comes out; the files are a separate download. */}
       <p className="border-t border-rule pt-3 text-xs text-muted">
-        הקבצים עצמם אינם בתוך הייצוא — רק רשומות המסמכים, עם שם הקובץ המקורי והנתיב שלו. את
-        הקבצים מורידים ממסך התיק.
+        הקבצים עצמם אינם בתוך הייצוא — רק רשומות המסמכים, עם שם הקובץ המקורי
+        והנתיב שלו. את הקבצים מורידים ממסך התיק.
       </p>
     </Card>
   );
