@@ -12,6 +12,7 @@ import { TeamScreen } from "@/screens/TeamScreen";
 import { QuestionnairesScreen } from "@/screens/QuestionnairesScreen";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 import { getFirm, logoUrl } from "@/lib/invitations";
+import { loadSnapshot, type Snapshot } from "@/lib/dashboard";
 
 const ROLE_LABEL: Record<string, string> = {
   owner: "בעלים",
@@ -62,6 +63,23 @@ const ICON: Record<Tab, string> = {
 // Signing out gave up the slot. It is not a destination, it is the end of a
 // session, and it belongs with the account rather than in the same row as the
 // diary.
+/**
+ * The number beside a destination.
+ *
+ * Not a decoration and not a total for its own sake: each one is work sitting
+ * behind that word. A diary count is late appointments only, so it is the one
+ * that goes red — "3 תיקים" is a workload and "3 מועדים שעברו" is a problem,
+ * and the two must not look alike.
+ */
+const COUNT: Record<Tab, (s: Snapshot) => number> = {
+  team: () => 0,
+  matters: (s) => s.matters.open,
+  clients: (s) => s.clients,
+  intakes: (s) => s.intakes.waiting,
+  diary: (s) => s.diary.overdue,
+  tasks: (s) => s.tasks.open,
+};
+
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "team", label: "המשרד" },
   { id: "matters", label: "תיקים" },
@@ -90,6 +108,7 @@ export function AppShell() {
   const [openClient, setOpenClient] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [logo, setLogo] = useState<string | null>(null);
+  const [snap, setSnap] = useState<Snapshot | null>(null);
 
   // The firm's own mark, in the header. Fetched once; a failure here leaves the
   // name doing the job it already did.
@@ -98,6 +117,14 @@ export function AppShell() {
       .then((f) => setLogo(logoUrl(f?.logo_path ?? null)))
       .catch(() => setLogo(null));
   }, [settings]);
+
+  // Read again on every move between screens. A number that was right when
+  // the session started and wrong ever since is worse than no number.
+  useEffect(() => {
+    loadSnapshot()
+      .then(setSnap)
+      .catch((e) => console.warn("dashboard unavailable", e));
+  }, [tab, settings]);
 
   if (!membership) return null;
 
@@ -196,6 +223,19 @@ export function AppShell() {
                   />
                 </svg>
                 {t.label}
+                {snap && COUNT[t.id](snap) > 0 && (
+                  <span
+                    className={`ms-auto rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                      t.id === "diary"
+                        ? "bg-danger text-white"
+                        : here
+                          ? "bg-accent text-sidebar"
+                          : "bg-white/10 text-sidebar-soft"
+                    }`}
+                  >
+                    {COUNT[t.id](snap)}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -360,6 +400,7 @@ export function AppShell() {
             <QuestionnairesScreen onOpenClient={openClientFrom} />
           ) : tab === "team" ? (
             <TeamScreen
+              snap={snap}
               go={{
                 matters: () => go("matters"),
                 tasks: () => go("tasks"),
@@ -404,20 +445,30 @@ export function AppShell() {
                             : "border-transparent text-muted"
                         }`}
           >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-5 w-5"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d={ICON[t.id]}
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <span className="relative">
+              {snap && COUNT[t.id](snap) > 0 && (
+                <span
+                  aria-hidden
+                  className={`absolute -top-0.5 end-0 h-2 w-2 rounded-full ring-2 ring-surface ${
+                    t.id === "diary" ? "bg-danger" : "bg-brand"
+                  }`}
+                />
+              )}
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d={ICON[t.id]}
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
             {t.label}
           </button>
         ))}

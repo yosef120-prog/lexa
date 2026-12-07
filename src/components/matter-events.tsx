@@ -23,8 +23,8 @@ export function MatterEvents({
 
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-bold">מועדים</h2>
+      <div className="-mx-6 -mt-6 mb-1 flex items-center justify-between gap-3 border-b border-rule/70 px-6 pb-3 pt-5">
+        <h2 className="font-display text-lg font-semibold">מועדים</h2>
         {!adding && (
           <button
             type="button"

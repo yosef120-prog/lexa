@@ -241,7 +241,8 @@ function Row({
                 type="button"
                 onClick={() => act(() => revokeIntake(intake.id))}
                 disabled={busy}
-                className="rounded px-2 py-1 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50"
+                className="rounded px-2 py-1 text-xs font-semibold text-muted
+                           hover:bg-danger/10 hover:text-danger disabled:opacity-50"
               >
                 בטל
               </button>

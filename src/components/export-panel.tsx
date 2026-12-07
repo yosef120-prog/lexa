@@ -46,7 +46,7 @@ export function ExportPanel() {
   return (
     <Card className="flex flex-col gap-3">
       <div>
-        <h2 className="font-bold">ייצוא נתוני המשרד</h2>
+        <h2 className="font-display text-lg font-semibold">ייצוא נתוני המשרד</h2>
         <p className="mt-1 text-sm text-ink-soft">
           כל מה ששמור כאן, בקובץ אחד. אין נעילה — הנתונים שלך ואפשר לקחת אותם בכל רגע.
         </p>

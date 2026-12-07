@@ -82,7 +82,9 @@ export function DocumentSearch({ clientId }: { clientId: string }) {
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="font-bold">חיפוש במסמכים</h2>
+      <div className="-mx-6 -mt-6 mb-1 border-b border-rule/70 px-6 pb-3 pt-5">
+        <h2 className="font-display text-lg font-semibold">חיפוש במסמכים</h2>
+      </div>
 
       <div className="flex flex-wrap gap-1.5">
         <Tab active={mode === "plain"} onClick={() => setMode("plain")}>

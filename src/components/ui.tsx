@@ -10,16 +10,20 @@ export function Button({
   className = "",
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost";
 }) {
   const base =
     "inline-flex items-center justify-center rounded-md px-4 py-2.5 text-sm font-semibold " +
     "transition-colors disabled:cursor-not-allowed disabled:opacity-60 " +
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+  // One filled button per decision. Five of them in a row is five things
+  // shouting the same way, and the eye picks none of them.
   const look =
     variant === "primary"
       ? "bg-brand text-white hover:bg-brand-dark"
-      : "text-ink-soft hover:bg-rule/50";
+      : variant === "secondary"
+        ? "border border-brand/35 bg-brand/5 text-brand hover:bg-brand/10"
+        : "text-ink-soft hover:bg-rule/50";
   return (
     <button type="button" className={`${base} ${look} ${className}`} {...rest}>
       {children}

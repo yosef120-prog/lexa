@@ -137,7 +137,7 @@ export function IntakeBuilder() {
   return (
     <Card className="mt-5 flex flex-col gap-3">
       <div>
-        <h2 className="font-bold">שאלון ללקוחות</h2>
+        <h2 className="font-display text-lg font-semibold">שאלון ללקוחות</h2>
         <p className="mt-1 text-sm text-ink-soft">
           מה לשאול לקוח חדש. שולחים לו קישור מכרטיס הלקוח, הוא ממלא בלי חשבון, והמסמכים נוחתים
           אצלך.

@@ -158,7 +158,9 @@ export function ClientScreen({
 
         <aside>
           <Card className="flex flex-col gap-3">
-            <h2 className="font-bold">תיקים</h2>
+            <div className="-mx-6 -mt-6 mb-1 border-b border-rule/70 px-6 pb-3 pt-5">
+              <h2 className="font-display text-lg font-semibold">תיקים</h2>
+            </div>
             {matters.length === 0 ? (
               <p className="text-sm text-ink-soft">אין תיקים פתוחים ללקוח הזה.</p>
             ) : (

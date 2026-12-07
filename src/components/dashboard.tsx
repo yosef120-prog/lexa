@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { loadSnapshot, type Snapshot } from "@/lib/dashboard";
+import type { Snapshot } from "@/lib/dashboard";
 import { listOutstandingDocuments, type OutstandingIntake } from "@/lib/intake";
 import { formatMoney } from "@/lib/billing";
 import { Card } from "@/components/ui";
@@ -25,18 +25,14 @@ type Go = {
  * Every row goes somewhere. A number that names a problem and cannot be acted
  * on is a worse version of not showing it.
  */
-export function Dashboard({ go }: { go: Go }) {
+export function Dashboard({ go, snap }: { go: Go; snap: Snapshot | null }) {
   const { session } = useAuth();
-  const [snap, setSnap] = useState<Snapshot | null>(null);
   const [owed, setOwed] = useState<OutstandingIntake[]>([]);
 
+  // The counts come from the shell, which needs them anyway for the numbers
+  // beside each destination. Fetching them twice on the one screen that shows
+  // both would be two round trips for one set of figures.
   useEffect(() => {
-    loadSnapshot()
-      .then(setSnap)
-      // The rest of the firm screen still works; a broken count is not worth
-      // taking the page down for.
-      .catch((e) => console.warn("dashboard unavailable", e));
-
     // Loaded separately so a failure here costs the list and not the screen.
     listOutstandingDocuments()
       .then(setOwed)

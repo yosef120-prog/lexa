@@ -63,8 +63,8 @@ export function FilingPanel({
 
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-bold">הגשה לבית משפט</h2>
+      <div className="-mx-6 -mt-6 mb-1 flex items-center justify-between gap-3 border-b border-rule/70 px-6 pb-3 pt-5">
+        <h2 className="font-display text-lg font-semibold">הגשה לבית משפט</h2>
         {!creating && latest.length > 0 && (
           <button
             type="button"

@@ -99,8 +99,8 @@ export function IntakePanel({
 
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-bold">שאלונים</h2>
+      <div className="-mx-6 -mt-6 mb-1 flex items-center justify-between gap-3 border-b border-rule/70 px-6 pb-3 pt-5">
+        <h2 className="font-display text-lg font-semibold">שאלונים</h2>
         <span className="text-xs text-muted">{intakes.length}</span>
       </div>
 
@@ -183,8 +183,15 @@ export function IntakePanel({
           {/* Always here, whether or not a link was just made. A firm sending
               one questionnaire usually has a second in mind. */}
           <div className="flex flex-wrap gap-1.5">
-            {forms.map((f) => (
-              <Button key={f.id} onClick={() => send(f.id)} disabled={sending}>
+            {/* The first questionnaire a firm defined is the one it sends
+                most; the rest are there and do not need to shout as loudly. */}
+            {forms.map((f, i) => (
+              <Button
+                key={f.id}
+                variant={i === 0 ? "primary" : "secondary"}
+                onClick={() => send(f.id)}
+                disabled={sending}
+              >
                 {sending ? "יוצר..." : `שלח: ${f.name}`}
               </Button>
             ))}
@@ -355,7 +362,8 @@ function IntakeRow({ intake, onChanged }: { intake: ClientIntake; onChanged: () 
                 type="button"
                 onClick={revoke}
                 disabled={busy}
-                className="rounded px-2 py-1 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50"
+                className="rounded px-2 py-1 text-xs font-semibold text-muted
+                           hover:bg-danger/10 hover:text-danger disabled:opacity-50"
               >
                 בטל
               </button>
