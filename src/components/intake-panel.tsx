@@ -16,6 +16,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { intakeMessage, toWhatsAppNumber, whatsAppLink } from "@/lib/whatsapp";
 import { getConnection, sendWhatsApp } from "@/lib/whatsapp-gateway";
+import { SignedDocument } from "@/components/signed-document";
 import { Button, Card, ErrorNote } from "@/components/ui";
 
 const STATUS_LOOK: Record<ClientIntake["status"], string> = {
@@ -209,7 +210,13 @@ export function IntakePanel({
       {intakes.length > 0 && (
         <ul className="flex flex-col divide-y divide-rule border-t border-rule">
           {intakes.map((i) => (
-            <IntakeRow key={i.id} intake={i} onChanged={onChanged} />
+            <IntakeRow
+              key={i.id}
+              intake={i}
+              clientName={clientName}
+              firmName={membership?.org_name ?? ""}
+              onChanged={onChanged}
+            />
           ))}
         </ul>
       )}
@@ -275,8 +282,21 @@ function DirectSend({ orgId, to, message }: { orgId: string; to: string; message
   );
 }
 
-function IntakeRow({ intake, onChanged }: { intake: ClientIntake; onChanged: () => void }) {
+function IntakeRow({
+  intake,
+  clientName,
+  firmName,
+  onChanged,
+}: {
+  intake: ClientIntake;
+  clientName: string;
+  firmName: string;
+  onChanged: () => void;
+}) {
   const [open, setOpen] = useState(false);
+  // The document somebody asked to read, kept by question so the dialog
+  // can name it.
+  const [reading, setReading] = useState<IntakeQuestion | null>(null);
   const [questions, setQuestions] = useState<IntakeQuestion[] | null>(null);
   const [answers, setAnswers] = useState<IntakeAnswer[]>([]);
   const [showLink, setShowLink] = useState(false);
@@ -311,6 +331,20 @@ function IntakeRow({ intake, onChanged }: { intake: ClientIntake; onChanged: () 
   const outstanding = (questions ?? [])
     .filter((q) => answers.find((a) => a.question_id === q.id)?.status === "later")
     .map((q) => q.label);
+
+  // The graphic signature this questionnaire collected, if it asked for one.
+  // Shown beside the wording it was given for: a document and the signature
+  // on it are one record, and they were two unrelated rows on the card.
+  const signatureFile = (() => {
+    for (const q of questions ?? []) {
+      if (q.type !== "signature") continue;
+      const files = answers.find((a) => a.question_id === q.id)?.value_json;
+      if (!Array.isArray(files) || files.length === 0) continue;
+      const first = files[0] as { path?: string; filename?: string };
+      if (first?.path) return { path: first.path, filename: first.filename ?? "חתימה" };
+    }
+    return null;
+  })();
 
   async function toggle() {
     const next = !open;
@@ -448,14 +482,33 @@ function IntakeRow({ intake, onChanged }: { intake: ClientIntake; onChanged: () 
           ) : null}
 
           <dl className="mt-1 flex flex-col gap-2">
-            {(questions ?? []).map((q) => (
-              <div key={q.id} className="flex flex-col">
-                <dt className="text-xs text-muted">{q.label}</dt>
-                <dd className="font-semibold">
-                  {answerText(q, answers.find((a) => a.question_id === q.id))}
-                </dd>
-              </div>
-            ))}
+            {(questions ?? []).map((q) => {
+              const answer = answers.find((a) => a.question_id === q.id);
+              // A document the client agreed to is the one answer here worth
+              // opening: what they accepted is the whole wording, filled in
+              // with their own details, and "אושר" is not it.
+              const signed = q.type === "consent" && !!answer?.value_text;
+              return (
+                <div key={q.id} className="flex flex-col">
+                  <dt className="text-xs text-muted">{q.label}</dt>
+                  <dd className="font-semibold">
+                    {signed ? (
+                      <button
+                        type="button"
+                        onClick={() => setReading(q)}
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-brand/35
+                                   bg-brand/5 px-2.5 text-sm font-semibold text-brand hover:bg-brand/10"
+                      >
+                        אושר
+                        <span className="font-normal">— הצג את הנוסח שנחתם</span>
+                      </button>
+                    ) : (
+                      answerText(q, answer)
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
           </dl>
 
           {/* True the moment the first file arrives, which is before the form
@@ -467,6 +520,19 @@ function IntakeRow({ intake, onChanged }: { intake: ClientIntake; onChanged: () 
             </p>
           )}
         </div>
+      )}
+
+      {reading && (
+        <SignedDocument
+          title={reading.label}
+          text={answers.find((a) => a.question_id === reading.id)?.value_text ?? ""}
+          formName={intake.form?.name ?? null}
+          clientName={clientName}
+          firmName={firmName}
+          signedAt={intake.submitted_at}
+          signature={signatureFile}
+          onClose={() => setReading(null)}
+        />
       )}
     </li>
   );

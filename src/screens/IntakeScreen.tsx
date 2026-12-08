@@ -15,6 +15,7 @@ import {
 } from "@/lib/intake-public";
 import { idProblem, israeliId, PASSPORT_PREFIX } from "@/lib/israeli-id";
 import { fillTemplate, filledText, type Piece, type TemplateContext } from "@/lib/template-fields";
+import { kindFor, tidies, tidy } from "@/lib/tidy";
 import { SignaturePad } from "@/components/signature-pad";
 import { Button, Card, ErrorNote } from "@/components/ui";
 
@@ -190,13 +191,18 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
               question_id: q.id,
               text: v === filledText(documentOf(q)) ? (v as string) : null,
             };
-          default:
+          default: {
+            // A last pass over what was typed, for the field somebody left by
+            // pressing the button rather than by moving off it.
+            const text =
+              typeof v === "string" && tidies(q.type, q.fills) ? tidy(v, kindFor(q.fills)) : ((v as string) ?? null);
             // Said on the card, so nobody later reads a passport number as a
             // mistyped identity number.
-            if (q.fills === "national_id" && passport[q.id] && typeof v === "string" && v.trim()) {
-              return { question_id: q.id, text: PASSPORT_PREFIX + v.trim() };
+            if (q.fills === "national_id" && passport[q.id] && text && text.trim()) {
+              return { question_id: q.id, text: PASSPORT_PREFIX + text.trim() };
             }
-            return { question_id: q.id, text: (v as string) ?? null };
+            return { question_id: q.id, text: text ?? null };
+          }
         }
       });
       await submitIntake(token, payload);
@@ -764,7 +770,15 @@ function Question({
             }
             value={(value as string) ?? ""}
             onChange={(e) => onValue(e.target.value)}
-            onBlur={() => setLeft(true)}
+            // Tidied the moment the field is left, not at the end: the
+            // document below quotes this answer, and what the client reads
+            // there and agrees to has to be the tidied version.
+            onBlur={() => {
+              setLeft(true);
+              if (typeof value !== "string" || !tidies(q.type, q.fills)) return;
+              const clean = tidy(value, kindFor(q.fills));
+              if (clean !== value) onValue(clean);
+            }}
             aria-invalid={idError ? true : undefined}
             className={`${box} ${idError ? "border-danger" : ""}`}
           />

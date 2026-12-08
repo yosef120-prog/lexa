@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { describeDbError } from "@/lib/errors";
+import { tidy } from "@/lib/tidy";
 
 export type Client = {
   id: string;
@@ -65,10 +66,13 @@ export async function createClient(input: {
   const { error } = await supabase.from("clients").insert({
     org_id: input.org_id,
     kind: input.kind,
-    name: input.name.trim(),
-    national_id: input.national_id.trim() || null,
-    phone: input.phone.trim() || null,
-    email: input.email.trim() || null,
+    name: tidy(input.name),
+    // Tidied here rather than in each form, because every way a card is
+    // written reaches the table through this one line — and the identity
+    // number a card holds is quoted into documents the client signs.
+    national_id: tidy(input.national_id, "national_id") || null,
+    phone: tidy(input.phone, "phone") || null,
+    email: tidy(input.email, "email") || null,
   });
   if (error) throw new Error(describeDbError(error));
 }
@@ -94,10 +98,10 @@ export async function updateClient(
     .from("clients")
     .update({
       kind: patch.kind,
-      name: patch.name.trim(),
-      national_id: patch.national_id.trim() || null,
-      phone: patch.phone.trim() || null,
-      email: patch.email.trim() || null,
+      name: tidy(patch.name),
+      national_id: tidy(patch.national_id, "national_id") || null,
+      phone: tidy(patch.phone, "phone") || null,
+      email: tidy(patch.email, "email") || null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);

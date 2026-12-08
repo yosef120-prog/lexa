@@ -520,6 +520,22 @@ export async function markIntakeReviewed(id: string): Promise<void> {
   if (error) throw new Error(describeDbError(error));
 }
 
+/**
+ * A look at a file the client sent with their questionnaire, for five minutes.
+ *
+ * It lives in the bucket the link uploads to, not in the firm's own, and the
+ * firm reads it from there rather than from the copy on the card: the answer
+ * row names this path, and that is the file that was attached to this
+ * signature.
+ */
+export async function signatureUrl(path: string): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from("intake-uploads")
+    .createSignedUrl(path, 300);
+  if (error || !data) throw new Error("לא הצלחנו לפתוח את קובץ החתימה.");
+  return data.signedUrl;
+}
+
 export async function listAnswers(intakeId: string): Promise<IntakeAnswer[]> {
   const { data, error } = await supabase
     .from("intake_answers")
