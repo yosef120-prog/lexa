@@ -23,6 +23,7 @@ export function SignedDocument({
   clientName,
   firmName,
   signedAt,
+  signedIp,
   signature,
   onClose,
 }: {
@@ -32,6 +33,7 @@ export function SignedDocument({
   clientName: string;
   firmName: string;
   signedAt: string | null;
+  signedIp: string | null;
   /** The graphic signature from the same questionnaire, when it asked for one. */
   signature: { path: string; filename: string } | null;
   onClose: () => void;
@@ -67,6 +69,18 @@ export function SignedDocument({
     .filter(Boolean)
     .join(" · ");
 
+  // What makes an electronic signature worth anything later: when, and from
+  // where. The database has recorded both since the signature pad was built;
+  // this is the first screen to say so.
+  const record = signedAt
+    ? [
+        `נחתם דיגיטלית ב־${new Date(signedAt).toLocaleString("he-IL")}`,
+        signedIp && `מכתובת ${signedIp}`,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : null;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 sm:items-center"
@@ -101,6 +115,7 @@ export function SignedDocument({
               ) : (
                 !error && <p className="text-xs text-muted">טוען חתימה...</p>
               )}
+              {record && <p className="mt-1.5 text-xs text-muted">{record}</p>}
             </div>
           )}
 
@@ -108,7 +123,7 @@ export function SignedDocument({
             <Button
               variant="secondary"
               onClick={() =>
-                printDocument({ title, text, line, firmName, signatureSrc })
+                printDocument({ title, text, line, firmName, signatureSrc, record })
               }
             >
               הדפס או שמור כ-PDF
@@ -136,12 +151,14 @@ function printDocument({
   line,
   firmName,
   signatureSrc,
+  record,
 }: {
   title: string;
   text: string;
   line: string;
   firmName: string;
   signatureSrc: string | null;
+  record: string | null;
 }) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
@@ -171,6 +188,7 @@ function printDocument({
     .body { margin: 0; font-size: 12pt; line-height: 1.75; white-space: pre-wrap; }
     .sign { margin-top: 18pt; padding-top: 10pt; border-top: 1px solid #d1d5db; font-size: 10pt; color: #374151; }
     .sign img { display: block; margin-top: 6pt; max-width: 70mm; max-height: 30mm; }
+    .record { margin: 8pt 0 0; font-size: 9pt; color: #6b7280; }
   `;
   doc.head.appendChild(style);
 
@@ -188,6 +206,7 @@ function printDocument({
   add("p", "body", text);
 
   const done = () => {
+    if (record) add("p", "record", record);
     win.focus();
     win.print();
   };

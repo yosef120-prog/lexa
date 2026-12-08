@@ -98,6 +98,14 @@ export type ClientIntake = {
   expires_at: string;
   opened_at: string | null;
   submitted_at: string | null;
+  /**
+   * When the client drew their signature, which is not when they finished the
+   * form: a questionnaire still waiting on documents was signed all the same,
+   * and the document they signed is dated from here.
+   */
+  signed_at: string | null;
+  /** Where from, as a signature record is expected to say. */
+  signed_ip: string | null;
   created_at: string;
   /** When somebody at the firm said they had looked at the answers. */
   reviewed_at: string | null;
@@ -342,7 +350,7 @@ export async function listClientIntakes(clientId: string): Promise<ClientIntake[
 }
 
 const INTAKE_COLUMNS =
-  "id, token, client_id, status, expires_at, opened_at, submitted_at, created_at, reviewed_at, client_resolution, id_mismatch, form:intake_forms(id, name)";
+  "id, token, client_id, status, expires_at, opened_at, submitted_at, signed_at, signed_ip, created_at, reviewed_at, client_resolution, id_mismatch, form:intake_forms(id, name)";
 
 export type SentIntake = { intake: ClientIntake; reused: boolean };
 

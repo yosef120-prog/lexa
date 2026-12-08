@@ -529,7 +529,8 @@ function IntakeRow({
           formName={intake.form?.name ?? null}
           clientName={clientName}
           firmName={firmName}
-          signedAt={intake.submitted_at}
+          signedAt={intake.signed_at ?? intake.submitted_at}
+          signedIp={intake.signed_ip}
           signature={signatureFile}
           onClose={() => setReading(null)}
         />
