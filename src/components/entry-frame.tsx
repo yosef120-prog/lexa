@@ -26,7 +26,7 @@ export function EntryFrame({
   notice?: ReactNode;
 }) {
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,34rem)_1fr]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-2">
       <div className="flex min-h-dvh flex-col justify-center px-5 py-10 sm:px-10 lg:min-h-full">
         <div className="mx-auto flex w-full max-w-md flex-col gap-6">
           <Wordmark />
@@ -54,7 +54,7 @@ function Wordmark() {
 function SidePanel() {
   return (
     <div className="hidden bg-sidebar lg:flex lg:flex-col lg:justify-center lg:px-14 lg:py-16">
-      <div className="flex max-w-md flex-col gap-10">
+      <div className="mx-auto flex max-w-md flex-col gap-10">
         <div className="flex flex-col gap-3">
           <div className="flex items-baseline gap-3">
             <span className="font-display text-4xl font-bold tracking-[0.16em] text-white">
@@ -79,7 +79,7 @@ function SidePanel() {
             ייפוי כוח והצהרות נחתמים מהטלפון, עם רישום של מתי ומהיכן נחתמו.
           </Line>
           <Line icon={<FolderIcon />}>
-            תיקים, יומן, משימות, חיובים ותשלומים — בלי לעבור בין שלוש תוכנות.
+            תיקים, יומן, משימות, חיובים ותשלומים — הכול באותה מערכת, על אותו לקוח.
           </Line>
         </ul>
       </div>
