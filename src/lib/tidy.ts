@@ -10,6 +10,10 @@
  * So the value is tidied where it is typed, in front of the person who typed
  * it, before anything quotes it.
  *
+ * Narrowly: spaces and commas, which is what people leave behind, and nothing
+ * else. A minus sign is "קומה -1" and a period is "ש.ח.ר." — a cleaner that
+ * decides those were mistakes is worse than the mistake it was fixing.
+ *
  * Pure, idempotent, and imports nothing: the client's form and the firm's own
  * screens both use it, and the client's side must not reach into the firm's
  * modules.
@@ -25,41 +29,48 @@ export type TidyKind = "text" | "national_id" | "phone" | "email";
  */
 const INVISIBLE = /[​-‏‪-‮⁦-⁩­﻿]/g;
 
-/**
- * Punctuation that only ever arrives at an edge by accident. Not the period
- * inside "ת.ז", not the comma inside "12, 13" — only what sits outside the
- * value, where it was meant to separate this answer from the next one.
- */
-const EDGE = /^[\s,;:.·、，–—-]+|[\s,;:.·、，–—-]+$/g;
+/** Only ever left at an edge by accident: the separator for the next field. */
+const EDGE = /^[\s,]+|[\s,]+$/g;
+
+/** For an address, where a trailing period is never part of the name. */
+const EDGE_EMAIL = /^[\s,.;:]+|[\s,.;:]+$/g;
+
+/** The shapes a single phone number is written in, and nothing more. */
+const ONE_NUMBER = /^\+?[\d\s\-().]+$/;
+
+/** An identity or company number, however somebody broke it up. */
+const ID_SEPARATOR = /[\s,;.\-–/]/g;
 
 /** True once there is something for the punctuation to be attached to. */
 const hasSubstance = (text: string) => /[\p{L}\p{N}]/u.test(text);
 
 export function tidy(raw: string, kind: TidyKind = "text"): string {
   const base = raw.replace(INVISIBLE, "");
+  const single = base.replace(/\s+/g, " ").trim();
 
   if (kind === "email") {
     // An address has no spaces in it, anywhere, so a space is always a slip.
     const packed = base.replace(/\s+/g, "");
-    return hasSubstance(packed) ? packed.replace(EDGE, "") : base.trim();
+    return hasSubstance(packed) ? packed.replace(EDGE_EMAIL, "") : single;
   }
 
   if (kind === "phone") {
-    // The dashes and brackets people write a number with. Kept only as the
-    // leading plus, which says which country.
-    const digits = base.replace(/\D/g, "");
-    if (!digits) return base.trim();
-    return base.trim().startsWith("+") ? `+${digits}` : digits;
+    // Only when the whole value is one number. "03-5551234 שלוחה 204" and
+    // "052-1111111 / 054-2222222" are a number and something else, and
+    // stripping what is between them makes one long number that calls nobody.
+    const trimmed = single.replace(EDGE, "");
+    if (!ONE_NUMBER.test(trimmed)) return single;
+    const digits = trimmed.replace(/\D/g, "");
+    if (!digits) return single;
+    return trimmed.startsWith("+") ? `+${digits}` : digits;
   }
-
-  const single = base.replace(/\s+/g, " ").trim();
 
   if (kind === "national_id") {
     // A passport keeps whatever is printed in it — letters included — because
     // the person holding the document is the one who knows how it reads. An
     // identity or company number is digits, and the leading zero is part of
     // it.
-    const bare = single.replace(/[\s,;.\-–/]/g, "");
+    const bare = single.replace(ID_SEPARATOR, "");
     return /^\d+$/.test(bare) ? bare : single;
   }
 

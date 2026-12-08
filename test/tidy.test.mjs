@@ -22,7 +22,6 @@ function check(label, actual, expected) {
 console.log("\ntidy · a short answer\n");
 
 check("the parcel that started this", tidy("4568,"), "4568");
-check("a trailing period", tidy("47."), "47");
 check("spaces either side", tidy("  47  "), "47");
 check("two spaces inside", tidy("גוש  47"), "גוש 47");
 check("a comma between two numbers stays", tidy("12, 13"), "12, 13");
@@ -88,5 +87,16 @@ check("a chosen option is the form's own wording", tidies("single_choice", null)
 check("yes or no", tidies("yes_no", null), false);
 check("a signed document is never rewritten", tidies("consent", null), false);
 check("a long answer that fills the phone is still tidied", tidies("long_text", "phone"), true);
+
+console.log("\ntidy · what is not a mistake\n");
+
+check("a minus is a basement floor", tidy("-1"), "-1");
+check("a floor written in words", tidy("קומה -1"), "קומה -1");
+check("initials keep the last period", tidy("ש.ח.ר."), "ש.ח.ר.");
+check("a period after a number stays", tidy("47."), "47.");
+check("a number and an extension stay whole", tidy("03-5551234 שלוחה 204", "phone"), "03-5551234 שלוחה 204");
+check("two numbers are not one number", tidy("052-1111111 / 054-2222222", "phone"), "052-1111111 / 054-2222222");
+check("two numbers with a comma between them", tidy("052-1111111, 054-2222222", "phone"), "052-1111111, 054-2222222");
+check("a note beside a number", tidy("0523698521 (של הבת)", "phone"), "0523698521 (של הבת)");
 console.log(`\n${checks - failures}/${checks} checks passed\n`);
 process.exit(failures > 0 ? 1 : 0);
