@@ -26,6 +26,8 @@ const questions = [
   { id: "phone", label: "טלפון נייד", type: "text", fills: "phone" },
   { id: "gush", label: "גוש", type: "text" },
   { id: "helka", label: "חלקה", type: "number" },
+  { id: "street", label: "רחוב", type: "text" },
+  { id: "city", label: "עיר", type: "text" },
   { id: "tz", label: "צילום תעודת זהות", type: "file" },
   { id: "rented", label: "האם הדירה מושכרת?", type: "yes_no" },
 ];
@@ -48,6 +50,14 @@ check("a plot number is the answer to the question called that", classify("חל�
 // "בגוש" is "גוש" wearing a prefix. Without this the firm's own wording —
 // "הידועים גם כחלקה [חלקה] [בגוש]" — would not fill.
 check("even when it wears a prefix", classify("בגוש", questions).questionId, "gush");
+// The address of the property. A firm's own power of attorney said
+// "ברחוב _______ בעיר _________", which nothing could fill because a run of
+// underscores is not a field; written as brackets, each one has to find its
+// own question and not the other's.
+check("the street is the answer to the question called that", classify("רחוב", questions).questionId, "street");
+check("and the city is its own question", classify("עיר", questions).questionId, "city");
+check("a city wearing a prefix is still the city", classify("בעיר", questions).questionId, "city");
+check("a street wearing a prefix is still the street", classify("ברחוב", questions).questionId, "street");
 
 // A photograph of an identity card is not a value to put in a sentence.
 check(

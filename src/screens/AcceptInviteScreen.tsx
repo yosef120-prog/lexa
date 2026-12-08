@@ -9,6 +9,7 @@ import {
   type InvitePeek,
 } from "@/lib/invitations";
 import { AuthScreen } from "@/screens/AuthScreen";
+import { EntryFrame } from "@/components/entry-frame";
 import { Button, Card, ErrorNote } from "@/components/ui";
 
 /**
@@ -46,37 +47,45 @@ export function AcceptInviteScreen({ token, onDone }: { token: string; onDone: (
 
   if (!peek && !error) {
     return (
-      <div className="flex min-h-full items-center justify-center text-sm text-muted">טוען...</div>
+      <div className="flex min-h-full items-center justify-center text-base text-muted">
+        טוען...
+      </div>
     );
   }
 
   if (peek && !peek.valid) {
     return (
-      <Frame>
-        <h1 className="text-xl font-bold">ההזמנה לא בתוקף</h1>
-        <p className="text-sm text-ink-soft">{describeInviteTrouble(peek.reason)}</p>
-        <Button variant="ghost" onClick={onDone} className="px-0">
-          המשך לכניסה הרגילה
-        </Button>
-      </Frame>
+      <EntryFrame>
+        <Card className="flex flex-col gap-3">
+          <h1 className="font-display text-2xl font-bold">ההזמנה לא בתוקף</h1>
+          <p className="text-base leading-relaxed text-ink-soft">
+            {describeInviteTrouble(peek.reason)}
+          </p>
+          <Button variant="secondary" className="self-start" onClick={onDone}>
+            המשך לכניסה הרגילה
+          </Button>
+        </Card>
+      </EntryFrame>
     );
   }
 
-  // Signed out: the invitation stands, and the sign-in screen appears under it
-  // with the address it is waiting for said out loud.
+  // Signed out: the invitation stands above the form, with the address it is
+  // waiting for said out loud, and the form opens on "create an account" —
+  // which is what somebody invited to a firm almost always needs.
   if (!session) {
     return (
-      <div className="flex min-h-full flex-col">
-        <div className="mx-auto w-full max-w-md px-4 pt-8">
-          <Card className="flex flex-col gap-2">
-            <h1 className="text-xl font-bold">הוזמנת ל{peek?.org_name}</h1>
-            <p className="text-sm text-ink-soft">
-              כדי להצטרף, התחבר עם <span className="font-semibold" dir="ltr">{peek?.email}</span>.
+      <AuthScreen
+        initialMode="signup"
+        notice={
+          <div className="rounded-xl border border-brand/30 bg-brand/5 px-5 py-4">
+            <h1 className="font-display text-xl font-bold">הוזמנת ל{peek?.org_name}</h1>
+            <p className="mt-1.5 text-base leading-relaxed text-ink-soft">
+              כדי להצטרף, פתח חשבון או התחבר עם{" "}
+              <span className="font-semibold" dir="ltr">{peek?.email}</span>.
             </p>
-          </Card>
-        </div>
-        <AuthScreen />
-      </div>
+          </div>
+        }
+      />
     );
   }
 
@@ -84,40 +93,40 @@ export function AcceptInviteScreen({ token, onDone }: { token: string; onDone: (
     session.user.email?.toLowerCase() !== (peek?.email ?? "").toLowerCase();
 
   return (
-    <Frame>
-      <h1 className="text-xl font-bold">הוזמנת ל{peek?.org_name}</h1>
+    <EntryFrame>
+      <Card className="flex flex-col gap-4">
+        <h1 className="font-display text-2xl font-bold">הוזמנת ל{peek?.org_name}</h1>
 
-      {peek?.role && (
-        <div className="rounded-md bg-ground px-3 py-2.5 text-sm">
-          <p className="font-semibold">כ{ROLE_LABEL[peek.role]}</p>
-          <p className="text-ink-soft">{ROLE_EXPLAINS[peek.role]}</p>
-        </div>
-      )}
+        {peek?.role && (
+          <div className="rounded-md bg-ground px-4 py-3">
+            <p className="font-semibold">כ{ROLE_LABEL[peek.role]}</p>
+            <p className="mt-0.5 text-base leading-relaxed text-ink-soft">
+              {ROLE_EXPLAINS[peek.role]}
+            </p>
+          </div>
+        )}
 
-      {wrongAccount ? (
-        <p className="text-sm text-danger">
-          אתה מחובר כ־<span dir="ltr">{session.user.email}</span>, וההזמנה נשלחה ל־
-          <span dir="ltr">{peek?.email}</span>. התנתק והתחבר עם הכתובת הנכונה.
-        </p>
-      ) : (
-        <Button onClick={join} disabled={busy}>
-          {busy ? "מצטרף..." : "הצטרף למשרד"}
-        </Button>
-      )}
+        {wrongAccount ? (
+          <p className="text-base leading-relaxed text-danger">
+            אתה מחובר כ־<span dir="ltr">{session.user.email}</span>, וההזמנה נשלחה ל־
+            <span dir="ltr">{peek?.email}</span>. התנתק והתחבר עם הכתובת הנכונה.
+          </p>
+        ) : (
+          <Button onClick={join} disabled={busy} className="self-start">
+            {busy ? "מצטרף..." : "הצטרף למשרד"}
+          </Button>
+        )}
 
-      {error && <ErrorNote>{error}</ErrorNote>}
+        {error && <ErrorNote>{error}</ErrorNote>}
 
-      <Button variant="ghost" onClick={onDone} className="px-0">
-        לא עכשיו
-      </Button>
-    </Frame>
-  );
-}
-
-function Frame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-full items-center justify-center p-4">
-      <Card className="flex w-full max-w-md flex-col gap-4">{children}</Card>
-    </div>
+        <button
+          type="button"
+          onClick={onDone}
+          className="self-start text-sm text-ink-soft underline underline-offset-2 hover:text-ink"
+        >
+          לא עכשיו
+        </button>
+      </Card>
+    </EntryFrame>
   );
 }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
+import { EntryFrame } from "@/components/entry-frame";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 
 /**
@@ -37,37 +38,39 @@ export function CreateFirmScreen() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center p-6">
-      <div className="flex w-full max-w-md flex-col gap-6">
-        <div className="text-center">
-          <h1 className="font-display text-3xl font-semibold tracking-tight">כמעט שם</h1>
-          <p className="mt-1 text-sm text-ink-soft">
-            נותר להקים את המשרד. אתה תהיה הבעלים שלו.
-          </p>
-        </div>
+    <EntryFrame>
+      <Card>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <h1 className="font-display text-2xl font-bold">כמעט שם</h1>
+            <p className="text-base leading-relaxed text-ink-soft">
+              נותר להקים את המשרד. אתה תהיה הבעלים שלו.
+            </p>
+          </div>
 
-        <Card>
-          <form onSubmit={submit} className="flex flex-col gap-4">
-            <Field
-              label="שם המשרד"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="לדוגמה: דניאל שמעונוב, עורך דין"
-              hint="אפשר לשנות בהמשך."
-              autoFocus
-              required
-            />
-            {error && <ErrorNote>{error}</ErrorNote>}
-            <Button type="submit" disabled={busy}>
-              {busy ? "מקים..." : "הקם משרד"}
-            </Button>
-          </form>
-        </Card>
+          <Field
+            label="שם המשרד"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="לדוגמה: דניאל שמעונוב, עורך דין"
+            hint="אפשר לשנות בהמשך."
+            autoFocus
+            required
+          />
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <Button type="submit" disabled={busy} className="mt-1">
+            {busy ? "מקים..." : "הקם משרד"}
+          </Button>
+        </form>
+      </Card>
 
-        <Button variant="ghost" onClick={signOut} className="self-center">
-          התנתק
-        </Button>
-      </div>
-    </div>
+      <button
+        type="button"
+        onClick={signOut}
+        className="self-start text-sm text-ink-soft underline underline-offset-2 hover:text-ink"
+      >
+        התנתק
+      </button>
+    </EntryFrame>
   );
 }

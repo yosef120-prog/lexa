@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth";
 import { listFactors, submitCode, type Factor } from "@/lib/mfa";
+import { EntryFrame } from "@/components/entry-frame";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 
 /**
@@ -39,17 +40,16 @@ export function SecondStepScreen({ onPassed }: { onPassed: () => void }) {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center p-4">
-      <Card className="flex w-full max-w-sm flex-col gap-4">
-        <div>
-          <span className="text-lg font-bold tracking-tight text-brand">LEXA</span>
-          <h1 className="mt-2 text-xl font-bold">שלב שני</h1>
-          <p className="mt-1 text-sm text-ink-soft">
-            הקלד את הקוד מאפליקציית האימות שבטלפון שלך.
-          </p>
-        </div>
+    <EntryFrame>
+      <Card>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <h1 className="font-display text-2xl font-bold">שלב שני</h1>
+            <p className="text-base leading-relaxed text-ink-soft">
+              הקלד את הקוד מאפליקציית האימות שבטלפון שלך.
+            </p>
+          </div>
 
-        <form onSubmit={submit} className="flex flex-col gap-3">
           <Field
             label="קוד"
             value={code}
@@ -64,21 +64,25 @@ export function SecondStepScreen({ onPassed }: { onPassed: () => void }) {
 
           {error && <ErrorNote>{error}</ErrorNote>}
 
-          <Button type="submit" disabled={busy || !factor || code.replace(/\s/g, "").length < 6}>
+          <Button
+            type="submit"
+            disabled={busy || !factor || code.replace(/\s/g, "").length < 6}
+            className="mt-1"
+          >
             {busy ? "בודק..." : "המשך"}
           </Button>
         </form>
-
-        {/* A way out that is not "give up and close the tab": someone on the
-            wrong account, or without their phone, needs a door. */}
-        <button
-          type="button"
-          onClick={signOut}
-          className="self-start text-sm text-muted underline underline-offset-2 hover:text-ink"
-        >
-          התנתק
-        </button>
       </Card>
-    </div>
+
+      {/* A way out that is not "give up and close the tab": someone on the
+          wrong account, or without their phone, needs a door. */}
+      <button
+        type="button"
+        onClick={signOut}
+        className="self-start text-sm text-ink-soft underline underline-offset-2 hover:text-ink"
+      >
+        התנתק
+      </button>
+    </EntryFrame>
   );
 }

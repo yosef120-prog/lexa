@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { EntryFrame } from "@/components/entry-frame";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 
 /**
@@ -40,14 +41,11 @@ export function NewPasswordScreen({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center p-6">
-      <Card className="flex w-full max-w-sm flex-col gap-4">
-        <div>
-          <span className="text-lg font-bold tracking-tight text-brand">LEXA</span>
-          <h1 className="mt-2 text-xl font-bold">בחר סיסמה חדשה</h1>
-        </div>
+    <EntryFrame>
+      <Card>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <h1 className="font-display text-2xl font-bold">בחר סיסמה חדשה</h1>
 
-        <form onSubmit={submit} className="flex flex-col gap-3">
           <Field
             label="סיסמה חדשה"
             type="password"
@@ -72,11 +70,11 @@ export function NewPasswordScreen({ onDone }: { onDone: () => void }) {
           {mismatch && <ErrorNote>שתי הסיסמאות אינן זהות.</ErrorNote>}
           {error && <ErrorNote>{error}</ErrorNote>}
 
-          <Button type="submit" disabled={busy || tooShort || mismatch || !password}>
+          <Button type="submit" disabled={busy || tooShort || mismatch || !password} className="mt-1">
             {busy ? "שומר..." : "שמור והיכנס"}
           </Button>
         </form>
       </Card>
-    </div>
+    </EntryFrame>
   );
 }
