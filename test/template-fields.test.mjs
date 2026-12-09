@@ -5,7 +5,7 @@
  * a stranger's identity number, or last year's date, into a document somebody
  * signs; a field silently left out makes it read as complete when it is not.
  */
-import { fillTemplate, filledText, describeFields, classify, formatDate } from "../src/lib/template-fields.ts";
+import { fillTemplate, filledText, describeFields, classify, formatDate, findBlanks, fillBlank } from "../src/lib/template-fields.ts";
 
 let failures = 0;
 let checks = 0;
@@ -144,6 +144,50 @@ console.log("\ntemplate · telling the firm what will fill\n");
 const described = describeFields(body + " [שם הבנק המלווה] [חלקה]", questions);
 check("each bracket is listed once", described.length, 6);
 check("and the one nothing can fill is marked", described.find((d) => d.token === "שם הבנק המלווה")?.source, "unknown");
+
+console.log("");
+console.log("template · a hole drawn for a pen");
+console.log("");
+
+// The sentence as the firm wrote it, for paper. Nothing filled the two lines,
+// and a client signed a power of attorney with no address in it.
+const penLines = "בקשר למקרקעין ברחוב ______ בעיר ____ הידועים גם כחלקה [חלקה]";
+const holes = findBlanks(penLines);
+check("both pen lines are found", holes.length, 2);
+check("the word before the first one names it", holes[0].suggestion, "רחוב");
+check("and before the second one too", holes[1].suggestion, "עיר");
+check("the context says which blank this is", holes[0].context.includes("ברחוב ______ בעיר"), true);
+
+// One click, and the only thing that changed is the hole.
+const mended = fillBlank(fillBlank(penLines, holes[1], holes[1].suggestion), holes[0], holes[0].suggestion);
+check("filling both leaves the sentence otherwise untouched", mended, "בקשר למקרקעין ברחוב [רחוב] בעיר [עיר] הידועים גם כחלקה [חלקה]");
+check("and then there is nothing left to fill", findBlanks(mended).length, 0);
+
+// A bracket already in the text is not a hole, and neither is prose.
+check("a bracket is not a blank", findBlanks("[שם הלקוחות ומספר זהות]").length, 0);
+check("underscores inside a bracket are part of it", findBlanks("[___]").length, 0);
+check("three dots are an ellipsis", findBlanks("ולא עמד בכך...").length, 0);
+check("a dash is punctuation", findBlanks("התמורה — כפי שהוסכם").length, 0);
+
+// A line to sign on is complete as it is. Warning about it for good would
+// teach the firm to ignore the warning.
+check("a signature line is left alone", findBlanks("חתימה: ______").length, 0);
+check("and so is one that names whose it is", findBlanks("חתימת הלקוח: ______").length, 0);
+
+// A word that stands before a blank without naming it gets no button.
+const undersigned = findBlanks('אני הח"מ ______ מצהיר');
+check("the undersigned is reported", undersigned.length, 1);
+check("with nothing to click", undersigned[0].suggestion, null);
+
+// Two addresses in one document would both read the same answer.
+const twice = findBlanks("ברחוב ______ בתל אביב, וברחוב ______ בחיפה");
+check("the same name twice is nobody answer in particular", twice.length, 2);
+check("so neither is offered in one click", [twice[0].suggestion, twice[1].suggestion], [null, null]);
+check("a name already bracketed is not offered again", findBlanks("[רחוב] וברחוב ______")[0].suggestion, null);
+
+// The date fills itself once it is a bracket, which is the point of saying so.
+check("a date line suggests the date", findBlanks("תאריך: ______")[0].suggestion, "תאריך");
+check("and as a bracket it fills from today", classify("תאריך", questions).source, "date");
 
 console.log(`\n${checks - failures}/${checks} checks passed\n`);
 process.exit(failures === 0 ? 0 : 1);

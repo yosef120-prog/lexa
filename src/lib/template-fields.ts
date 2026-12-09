@@ -308,3 +308,128 @@ export function describeFields(
   }
   return [...seen.values()];
 }
+
+/**
+ * A hole somebody drew for a pen: "בקשר למקרקעין ברחוב ______ בעיר ____".
+ *
+ * A firm's template was written for paper, where a blank is a line to fill in
+ * by hand. On a screen nothing fills it, because only brackets are filled —
+ * and a client signed a power of attorney whose street and city were empty.
+ * So a blank has to be turned into a bracket, and before that it has to be
+ * seen, in the editor and from the list.
+ *
+ * Underscores, and a long run of dots, which is the other way a form draws a
+ * line to write on. Three dots are an ellipsis in prose, and a dash between
+ * words is punctuation, so neither counts.
+ */
+const BLANK = /[_＿]{3,}|\.{4,}/g;
+
+/**
+ * A line to sign on, not a detail to fill. "חתימה: ______" is complete as it
+ * stands — the client signs elsewhere in the form — and a warning about it
+ * would sit on the document for good with nothing to do about it.
+ */
+const SIGNING = new Set(["חתימה", "חתימת", "חתימות", "חתומ", "חותמ"]);
+
+/**
+ * Words that stand before a blank without naming it. "אני הח״מ ______" wants
+ * a name, not a field called הח״מ, so this blank gets reported with no
+ * one-click answer and the firm names it.
+ */
+const NEVER_A_FIELD = new Set([
+  "אני", "אנו", "אנחנו", "הח", "החמ", "חמ", "הנני", "הואיל", "ואילו", "לכנ", "לפיככ",
+  "של", "את", "ואת", "בינ", "לבינ", "כי", "על", "אשר", "כאשר", "עמ", "אצל",
+  "אמ", "או", "גמ", "לא", "הוא", "היא", "הנ", "זה", "מול", "אחרי", "לפני",
+]);
+
+export type Blank = {
+  /** Where the run sits in the text, so it can be replaced in place. */
+  start: number;
+  end: number;
+  /** The words around it, so a person can tell which blank this is. */
+  context: string;
+  /**
+   * The field name the words before it suggest. Null means nothing here is
+   * safe to offer in one click: no word to go on, a word that names nothing,
+   * or a name the text already uses — where filling both from one answer
+   * would be right for one address written twice and wrong for two.
+   */
+  suggestion: string | null;
+};
+
+/**
+ * A field name stripped of the prefix letters a sentence puts on it, for
+ * comparison only. "וברחוב", "ברחוב" and "רחוב" are the same field to the
+ * person who wrote any of them, and the text must not end up with two
+ * brackets that quietly read one answer.
+ */
+function fieldKey(name: string): string {
+  let key = fold(name);
+  if (key.includes(" ")) return key;
+  for (let i = 0; i < 2; i++) key = unprefixed(key);
+  return key;
+}
+
+/** The last word before a point in the text, as it was written. */
+function wordBefore(body: string, at: number, back = 1): string {
+  const words = body.slice(0, at).trim().split(/\s+/);
+  const word = words[words.length - back] ?? "";
+  // Punctuation at the edges goes. A dot inside "ת.ז." stays: that is the word.
+  return word.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[^\p{L}\p{N}]+$/u, "");
+}
+
+export function findBlanks(body: string): Blank[] {
+  // Ranges the engine already owns. A run inside one — "[____]" — is part of a
+  // field, and replacing it would nest a bracket in a bracket.
+  const brackets: Array<[number, number]> = [];
+  const taken = new Set<string>();
+  for (const m of body.matchAll(BRACKET)) {
+    const at = m.index ?? 0;
+    brackets.push([at, at + m[0].length]);
+    taken.add(fieldKey(m[1].trim()));
+  }
+
+  const found: Blank[] = [];
+  for (const m of body.matchAll(BLANK)) {
+    const start = m.index ?? 0;
+    const end = start + m[0].length;
+    if (brackets.some(([a, b]) => start < b && end > a)) continue;
+
+    // Two words back as well: "חתימת הלקוח: ______" says what it is one word
+    // further away than "חתימה: ______" does.
+    const near = [wordBefore(body, start, 1), wordBefore(body, start, 2)];
+    if (near.some((w) => w && SIGNING.has(fold(unprefixed(w))))) continue;
+
+    const word = near[0];
+    const bare = word ? unprefixed(word) : "";
+    const letters = bare.replace(/[^\p{L}]/gu, "");
+    const suggestion =
+      letters.length >= 2 && !NEVER_A_FIELD.has(fieldKey(bare)) && !taken.has(fieldKey(bare))
+        ? bare
+        : null;
+
+    const before = body.slice(Math.max(0, start - 32), start).replace(/\s+/g, " ");
+    const after = body.slice(end, end + 20).replace(/\s+/g, " ");
+    found.push({
+      start,
+      end,
+      context: `${start > 32 ? "…" : ""}${before}${m[0]}${after}${end + 20 < body.length ? "…" : ""}`,
+      suggestion,
+    });
+  }
+
+  // The same name twice is nobody's answer in particular. Both blanks keep
+  // their warning and lose the button, so the firm names them apart.
+  const counts = new Map<string, number>();
+  for (const b of found) {
+    if (b.suggestion) counts.set(fieldKey(b.suggestion), (counts.get(fieldKey(b.suggestion)) ?? 0) + 1);
+  }
+  return found.map((b) =>
+    b.suggestion && (counts.get(fieldKey(b.suggestion)) ?? 0) > 1 ? { ...b, suggestion: null } : b,
+  );
+}
+
+/** The same text with one blank written as a field, and nothing else touched. */
+export function fillBlank(body: string, blank: Blank, token: string): string {
+  return `${body.slice(0, blank.start)}[${token}]${body.slice(blank.end)}`;
+}

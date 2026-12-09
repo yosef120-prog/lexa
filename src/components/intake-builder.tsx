@@ -25,7 +25,7 @@ import {
   type QuestionDraft,
 } from "@/components/question-editor";
 import { TEMPLATES, type Template } from "@/lib/intake-templates";
-import { describeFields } from "@/lib/template-fields";
+import { describeFields, findBlanks } from "@/lib/template-fields";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 
 export function IntakeBuilder() {
@@ -409,6 +409,12 @@ function QuestionRow({
         )
       : [];
 
+  // Holes drawn for a pen, in a document already saved. Said from the list
+  // because that is where somebody looks at a template written long ago: the
+  // firm's own power of attorney carried two of them for months, and a client
+  // signed it with no address in it.
+  const blanks = q.type === "consent" && q.body ? findBlanks(q.body) : [];
+
   /**
    * Adds the question a bracket is waiting for, just above the document, so
    * the client answers it before reading the text it fills. Above the whole
@@ -537,6 +543,14 @@ function QuestionRow({
                   {addingFor === f.token ? "מוסיף..." : `+ [${f.token}]`}
                 </button>
               ))}
+            </span>
+          )}
+          {blanks.length > 0 && (
+            <span className="mt-0.5 rounded bg-warning/10 px-1.5 py-0.5 text-xs font-semibold">
+              {blanks.length === 1
+                ? "בנוסח יש מקום ריק אחד (קו תחתון) שלא יתמלא"
+                : `בנוסח יש ${blanks.length} מקומות ריקים (קווים תחתונים) שלא יתמלאו`}
+              {" — פתח ״ערוך״ והפוך אותם לשדות."}
             </span>
           )}
           {conditionIsDangling && (

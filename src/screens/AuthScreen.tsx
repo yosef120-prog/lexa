@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { EntryFrame } from "@/components/entry-frame";
-import { Button, Card, ErrorNote, Field } from "@/components/ui";
+import { Button, Card, ErrorNote, Field, PasswordField } from "@/components/ui";
 
 /** Supabase returns English; lawyers using this deserve Hebrew that says what to do. */
 function translateAuthError(message: string): string {
@@ -156,9 +156,8 @@ export function AuthScreen({
           />
 
           {mode !== "forgot" && (
-            <Field
+            <PasswordField
               label="סיסמה"
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={mode === "signup" ? "new-password" : "current-password"}

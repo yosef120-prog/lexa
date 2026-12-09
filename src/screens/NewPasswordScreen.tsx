@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { EntryFrame } from "@/components/entry-frame";
-import { Button, Card, ErrorNote, Field } from "@/components/ui";
+import { Button, Card, ErrorNote, PasswordField } from "@/components/ui";
 
 /**
  * The end of a reset link.
@@ -46,9 +46,8 @@ export function NewPasswordScreen({ onDone }: { onDone: () => void }) {
         <form onSubmit={submit} className="flex flex-col gap-4">
           <h1 className="font-display text-2xl font-bold">בחר סיסמה חדשה</h1>
 
-          <Field
+          <PasswordField
             label="סיסמה חדשה"
-            type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"
@@ -58,9 +57,8 @@ export function NewPasswordScreen({ onDone }: { onDone: () => void }) {
           />
           {/* Typed twice, because a password nobody can read back is the one
               thing here that cannot be corrected after the fact. */}
-          <Field
+          <PasswordField
             label="שוב, לוודא"
-            type="password"
             value={again}
             onChange={(e) => setAgain(e.target.value)}
             autoComplete="new-password"

@@ -6,7 +6,7 @@ import {
   type IntakeQuestion,
   type QuestionType,
 } from "@/lib/intake";
-import { describeFields, type FieldSource } from "@/lib/template-fields";
+import { describeFields, fillBlank, findBlanks, type FieldSource } from "@/lib/template-fields";
 import { Button, ErrorNote, Field } from "@/components/ui";
 
 export type QuestionDraft = {
@@ -98,6 +98,11 @@ export function QuestionEditor({
   // by a client reading "[חלקה]" in their power of attorney.
   const fields = draft.type === "consent" ? describeFields(draft.body, earlier) : [];
 
+  // Holes drawn for a pen. A template brought over from paper is full of them,
+  // and they fill with nothing: the firm's own power of attorney went out with
+  // an empty street and an empty city, and nobody could see why.
+  const blanks = draft.type === "consent" ? findBlanks(draft.body) : [];
+
   const parentValues =
     parent?.type === "yes_no" ? ["yes", "no"] : (parent?.options ?? []);
 
@@ -176,6 +181,36 @@ export function QuestionEditor({
             שורה ריקה מפרידה בין פסקאות, בדיוק כפי שזה ייראה ללקוח. מה שכתוב בסוגריים מרובעים
             יתמלא לבד — למשל [שם הלקוחות ומספר זהות], [שם העו״ד], [גוש], [חלקה], [dd/mm/yyyy].
           </span>
+          {blanks.length > 0 && (
+            <div className="flex flex-col gap-1.5 rounded-md bg-warning/10 p-2 text-xs">
+              <span className="font-semibold">
+                {blanks.length === 1
+                  ? "יש בנוסח מקום ריק אחד שלא יתמלא:"
+                  : `יש בנוסח ${blanks.length} מקומות ריקים שלא יתמלאו:`}
+              </span>
+              {blanks.map((b) => (
+                <div key={b.start} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="min-w-0 text-ink-soft">{b.context}</span>
+                  {b.suggestion ? (
+                    <button
+                      type="button"
+                      onClick={() => set("body", fillBlank(draft.body, b, b.suggestion as string))}
+                      className="shrink-0 rounded bg-surface px-2 py-1 font-semibold text-brand
+                                 underline-offset-2 hover:underline"
+                    >
+                      הפוך ל[{b.suggestion}]
+                    </button>
+                  ) : (
+                    // Nothing here is safe to guess: the words around it name
+                    // no field, or they name one the text already uses.
+                    <span className="shrink-0 text-muted">
+                      מחק את הקווים וכתוב במקומם בסוגריים מרובעים מה צריך להופיע כאן
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           {fields.length > 0 && (
             <ul className="flex flex-col gap-1 rounded-md bg-surface p-2 text-xs">
               {fields.map((f) => {
