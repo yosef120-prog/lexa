@@ -106,7 +106,7 @@ export function MattersScreen({
                   {m.client?.name ?? "—"}
                   {m.practice_area && (
                     <>
-                      <span className="mx-1.5 text-rule">·</span>
+                      <span className="mx-1.5 text-rule-strong">·</span>
                       {m.practice_area}
                     </>
                   )}

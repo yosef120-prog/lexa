@@ -53,7 +53,7 @@ export function AccessibilityButton() {
   }, [open]);
 
   return (
-    <div className="fixed bottom-4 left-4 z-50 flex flex-col items-start gap-2 print:hidden">
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 z-50 sm:bottom-4 flex flex-col items-start gap-2 print:hidden">
       {open && (
         <div
           ref={panel}

@@ -221,7 +221,7 @@ export function IntakeScreen({ token, onLeave }: { token: string; onLeave: () =>
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-lg p-4 pb-28 sm:p-6">
       <div className="mb-5">
         <span className="text-sm font-bold tracking-tight text-brand">LEXA</span>
         <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">{intake.form_name}</h1>

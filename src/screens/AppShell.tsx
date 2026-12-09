@@ -363,7 +363,7 @@ export function AppShell() {
               so it is the first thing to go when the row gets tight. */}
             <span className="hidden shrink-0 text-sm text-ink-soft lg:inline">
               {session?.user.email}
-              <span className="mx-1.5 text-rule">·</span>
+              <span className="mx-1.5 text-rule-strong">·</span>
               {ROLE_LABEL[membership.role] ?? membership.role}
             </span>
           </div>
