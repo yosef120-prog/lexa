@@ -32,17 +32,32 @@ function normalise(rows: unknown[]): CalendarEvent[] {
  * the table undoes this by itself if the date is ever moved.
  */
 export async function settleEvent(id: string): Promise<void> {
-  const { error } = await supabase
-    .from("events")
-    .update({ settled_at: new Date().toISOString() })
-    .eq("id", id);
-  if (error) throw new Error(describeDbError(error));
+  await setSettled(id, new Date().toISOString());
 }
 
 /** Changed your mind: back into the list of what is still open. */
 export async function reopenEvent(id: string): Promise<void> {
-  const { error } = await supabase.from("events").update({ settled_at: null }).eq("id", id);
+  await setSettled(id, null);
+}
+
+/**
+ * The write both of those are.
+ *
+ * select() and the empty check are the point: the update policy on events
+ * leaves an intern out, and an update that matches no row is not an error. So
+ * without this the button would do nothing and say nothing, which is the worst
+ * of the three possible outcomes.
+ */
+async function setSettled(id: string, value: string | null): Promise<void> {
+  const { data, error } = await supabase
+    .from("events")
+    .update({ settled_at: value })
+    .eq("id", id)
+    .select("id");
   if (error) throw new Error(describeDbError(error));
+  if ((data ?? []).length === 0) {
+    throw new Error("אין לך הרשאה לשנות מועדים. בקש מעורך דין או מבעל המשרד.");
+  }
 }
 
 /** Everything still ahead, plus anything already past that nobody closed off. */

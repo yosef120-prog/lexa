@@ -316,7 +316,7 @@ function ClientForm({
                 : null,
             // Where the undo is. Without this line the only honest reading of
             // the button was that there is none.
-            "אם זו טעות, אפשר להחזיר אותו מהרשימה ״לקוחות שנמחקו״ בתחתית מסך הלקוחות.",
+            "אם זו טעות, בעל המשרד או עורך דין יכולים להחזיר אותו מהרשימה ״לקוחות שנמחקו״ בתחתית מסך הלקוחות.",
           ]
             .filter(Boolean)
             .join(" ")}

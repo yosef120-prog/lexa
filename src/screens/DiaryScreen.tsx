@@ -109,11 +109,15 @@ export function DiaryScreen({
         </section>
       )}
 
-      {!loading && ahead.length === 0 && past.length === 0 && !adding && (
-        <Card className="text-center text-sm text-ink-soft">
-          היומן ריק. דיון או מועד אחרון נכנסים בכפתור למעלה.
-        </Card>
-      )}
+      {!loading &&
+        ahead.length === 0 &&
+        past.length === 0 &&
+        settled.length === 0 &&
+        !adding && (
+          <Card className="text-center text-sm text-ink-soft">
+            היומן ריק. דיון או מועד אחרון נכנסים בכפתור למעלה.
+          </Card>
+        )}
 
       {settled.length > 0 && (
         <SettledGroup

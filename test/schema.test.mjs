@@ -3305,6 +3305,33 @@ check(
   true,
 );
 
+// An intern may read the diary and not keep it, and an update that matches no
+// row is not an error -- which is why the app checks what came back. Proven
+// here so the message in the app is the truth and not a guess.
+check(
+  "an intern cannot close a date",
+  await asUser(UID_DIARY_INTERN, async () => {
+    const r = await db.query(`
+      update public.events set settled_at = now()
+      where id = '${closable}' returning id
+    `);
+    return r.rows.length;
+  }),
+  0,
+);
+
+check(
+  "nor remove the identity-number notice",
+  await asUser(UID_DIARY_INTERN, async () => {
+    const r = await db.query(`
+      update public.client_intakes set id_mismatch = null
+      where token = '${clashToken}' returning id
+    `);
+    return r.rows.length;
+  }),
+  0,
+);
+
 check(
   "another firm cannot close a date of ours",
   await asUser(UID_B, async () => {
@@ -3361,6 +3388,17 @@ check(
     `)).rows[0].number_taken;
   }),
   true,
+);
+
+// The list is scoped to the two roles that may actually restore, so nobody is
+// shown a button that would answer FORBIDDEN.
+check(
+  "an intern is not shown the deleted list",
+  await asUser(UID_DIARY_INTERN, async () =>
+    (await db.query(`select count(*)::int as n from public.list_deleted_clients()`))
+      .rows[0].n,
+  ),
+  0,
 );
 
 check(

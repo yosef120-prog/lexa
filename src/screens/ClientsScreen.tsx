@@ -165,8 +165,10 @@ function DeletedClients({
                   <span className="text-xs text-ink-soft">
                     נמחק ב־{new Date(c.deleted_at).toLocaleDateString("he-IL")}
                     {c.national_id && ` · ${c.national_id}`}
+                    {/* Closed, necessarily: the delete refuses while a matter
+                        is still open. */}
                     {c.matter_count > 0 &&
-                      ` · ${count(c.matter_count, "תיק אחד פתוח", "תיקים פתוחים")}`}
+                      ` · ${count(c.matter_count, "תיק אחד סגור", "תיקים סגורים")}`}
                   </span>
                   {/* Said before the click, not after: two cards with the same
                       number are two cards a returning questionnaire cannot

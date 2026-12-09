@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { daysAway, type CalendarEvent } from "@/lib/events";
+import { daysAway, settleEvent, type CalendarEvent } from "@/lib/events";
 import { EventForm } from "@/components/event-form";
 import { EventRow } from "@/screens/DiaryScreen";
 import { Card } from "@/components/ui";
@@ -41,7 +41,18 @@ export function MatterEvents({
       </div>
 
       {overdue.map((e) => (
-        <EventRow key={e.id} event={e} onEdit={setEditing} overdue />
+        <EventRow
+          key={e.id}
+          event={e}
+          onEdit={setEditing}
+          // The same button the diary has. A red line here with no way to
+          // close it would send you to another screen to do it.
+          onSettle={async () => {
+            await settleEvent(e.id);
+            onChanged();
+          }}
+          overdue
+        />
       ))}
 
       {next ? (

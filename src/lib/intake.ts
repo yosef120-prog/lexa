@@ -457,11 +457,18 @@ export async function revokeIntake(id: string): Promise<void> {
  * keeping it here too would only put it back on screen tomorrow.
  */
 export async function clearIdMismatch(id: string): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("client_intakes")
     .update({ id_mismatch: null })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
   if (error) throw new Error(describeDbError(error));
+  // An intern may read the questionnaire and not write to it, and an update
+  // that matches no row comes back without an error. Said out loud, because a
+  // button that quietly does nothing is worse than one that refuses.
+  if ((data ?? []).length === 0) {
+    throw new Error("אין לך הרשאה להסיר את ההערה. בקש מעורך דין או מבעל המשרד.");
+  }
 }
 
 export type IntakeOverview = ClientIntake & {
