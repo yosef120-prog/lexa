@@ -68,7 +68,9 @@ export function SignaturePad({
     <div className="flex flex-col gap-2">
       <canvas
         ref={canvasRef}
-        className="h-40 w-full touch-none rounded-md border border-dashed border-rule bg-surface"
+        // signature-pad, not bg-surface: the ink is drawn dark, so the sheet
+        // under it stays white whichever ground the rest of the page is on.
+        className="signature-pad h-40 w-full touch-none rounded-md border border-dashed border-rule"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           const ctx = canvasRef.current?.getContext("2d");

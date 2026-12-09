@@ -31,6 +31,7 @@ import { MfaPanel } from "@/components/mfa-panel";
 import { WhatsAppPanel } from "@/components/whatsapp-panel";
 import { AiPanel } from "@/components/ai-panel";
 import { ExportPanel } from "@/components/export-panel";
+import { AppearanceControls } from "@/components/appearance-controls";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 
 const INVITABLE: OrgRole[] = ["lawyer", "intern", "secretary"];
@@ -97,6 +98,18 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
         />
       </Section>
 
+      {/* Ahead of the firm's own settings, because this one is every person's
+          and needs no permission: a secretary who cannot rename the firm can
+          still decide what size she reads it in. */}
+      <Section
+        title="מראה ונגישות"
+        hint="גודל הכתב, בהיר או כהה, גופן. חל על המסכים שלך בדפדפן הזה."
+      >
+        <Card>
+          <AppearanceControls />
+        </Card>
+      </Section>
+
       {firm && isOwner && (
         <Section title="זהות המשרד" hint="מה שהלקוח רואה: הלוגו והשם.">
           <FirmIdentity
@@ -147,7 +160,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
 
         {isOwner && invites.length > 0 && (
           <div className="mt-3">
-            <h3 className="mb-1.5 text-sm font-semibold text-ink-soft">
+            <h3 className="mb-1.5 text-base font-semibold text-ink-soft">
               הזמנות פתוחות
             </h3>
             <Card className="p-0">

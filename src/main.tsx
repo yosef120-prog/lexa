@@ -8,7 +8,13 @@ import { AcceptInviteScreen } from "@/screens/AcceptInviteScreen";
 import { SecondStepScreen } from "@/screens/SecondStepScreen";
 import { IntakeScreen } from "@/screens/IntakeScreen";
 import { NewPasswordScreen } from "@/screens/NewPasswordScreen";
+import { AccessibilityButton } from "@/components/accessibility-button";
+import { startAppearance } from "@/lib/appearance";
 import "@/styles.css";
+
+// Before the first render, so a person who chose the dark ground or a bigger
+// letter never sees a flash of the other one.
+startAppearance();
 
 /** The two addresses worth having: joining a firm, and answering a firm. */
 function tokenFromUrl(name: string): string | null {
@@ -66,6 +72,10 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AuthProvider>
       <App />
+      {/* Outside App on purpose: it is on the sign-in screen, on the
+          questionnaire a client opens and on everything in between, and none
+          of those know about each other. */}
+      <AccessibilityButton />
     </AuthProvider>
   </StrictMode>,
 );

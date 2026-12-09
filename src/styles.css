@@ -35,6 +35,13 @@
   /* The brand, lightened until it reads on that dark ground. */
   --color-accent: #2ea39a;
 
+  /* The floor. Twelve pixels was carrying dates, counts, hints and half the
+     warnings in the product -- the lines you read when something is wrong,
+     set in the size you can read least. Fourteen now, everywhere, and the
+     size control below moves the whole scale from there. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: calc(1.25 / 0.875);
+
   --font-sans: "Assistant", ui-sans-serif, system-ui, sans-serif;
   /* Frank Ruhl is the Hebrew serif of the press and the courts, and the one
      thing that makes a screen of forms read as a law office. Headings and
@@ -101,4 +108,127 @@ textarea:focus {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Appearance: what the person reading decided.
+   Everything here hangs off an attribute on <html>, written by lib/appearance.
+   --------------------------------------------------------------------------- */
+
+/* The dark ground. Not an inversion: the cream becomes deep ink-blue, the
+   teal is lifted until it reads on it, and the strong colours -- which carry
+   white labels on the light ground -- are lightened, so their labels turn
+   dark further down. */
+:root[data-theme="dark"] {
+  --color-ground: #0f1a22;
+  --color-surface: #18262f;
+  --color-ink: #e9eff3;
+  --color-ink-soft: #b7c6d0;
+  --color-muted: #9aabb6;
+  --color-rule: #273843;
+  --color-rule-strong: #5a7082;
+  --color-brand: #3fbdb2;
+  --color-brand-dark: #6ad5cb;
+  --color-danger: #f0918a;
+  --color-warning: #e3b154;
+  --color-sidebar: #0a1824;
+  --color-sidebar-soft: #c3d2de;
+  --color-sidebar-dim: #93a7b8;
+  --color-sidebar-line: #1a3141;
+  --color-accent: #3fbdb2;
+  --shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 30px -24px rgba(0, 0, 0, 0.9);
+}
+
+/* A solid button in the strong colours. On the dark ground those colours are
+   light, so a white label on them would be unreadable -- the label goes dark
+   instead. Two classes, so it beats the single text-white it corrects. */
+:root[data-theme="dark"] .bg-brand.text-white,
+:root[data-theme="dark"] .bg-danger.text-white,
+:root[data-theme="dark"] .bg-warning.text-white {
+  color: #06161d;
+}
+
+/* A signature is a document, and a document is on paper. It keeps its white
+   ground in either theme, because the ink drawn on it is dark either way. */
+canvas.signature-pad {
+  background: #ffffff;
+}
+
+/* Black on white, or white on black, with nothing in between. For a screen
+   read in sunlight, and for eyes that the soft greys do not reach. */
+:root[data-contrast="on"] {
+  --color-ground: #ffffff;
+  --color-surface: #ffffff;
+  --color-ink: #000000;
+  --color-ink-soft: #000000;
+  --color-muted: #1c1c1c;
+  --color-rule: #000000;
+  --color-rule-strong: #000000;
+  --color-brand: #005e5e;
+  --color-brand-dark: #004545;
+  --color-danger: #8c0000;
+  --color-warning: #5c3c00;
+  --shadow-card: none;
+}
+
+:root[data-theme="dark"][data-contrast="on"] {
+  --color-ground: #000000;
+  --color-surface: #000000;
+  --color-ink: #ffffff;
+  --color-ink-soft: #ffffff;
+  --color-muted: #e8e8e8;
+  --color-rule: #ffffff;
+  --color-rule-strong: #ffffff;
+  --color-brand: #6fe3d7;
+  --color-brand-dark: #9ff0e7;
+  --color-danger: #ff9f98;
+  --color-warning: #ffcc66;
+}
+
+:root[data-contrast="on"] .rounded-md,
+:root[data-contrast="on"] .rounded-lg,
+:root[data-contrast="on"] .rounded {
+  border-width: 1px;
+  border-color: var(--color-rule);
+}
+
+/* The font. Changed on the body and on the headings together: somebody who
+   asks for a clearer face is not asking for a clearer face in half the
+   product. */
+:root[data-font="heebo"] {
+  --font-sans: "Heebo", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Heebo", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root[data-font="rubik"] {
+  --font-sans: "Rubik", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Rubik", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* The whole scale at once, because every size in the product is written in
+   rem. Nothing moves relative to anything else; the page just gets bigger. */
+:root[data-size="large"] {
+  font-size: 112.5%;
+}
+
+:root[data-size="xlarge"] {
+  font-size: 125%;
+}
+
+/* Underlines on everything that goes somewhere, not only on what the mouse is
+   touching. Colour alone is not a way to find a link. */
+:root[data-links="underline"] a,
+:root[data-links="underline"] .text-brand {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

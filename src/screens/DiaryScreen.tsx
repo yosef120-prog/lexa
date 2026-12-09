@@ -88,7 +88,7 @@ export function DiaryScreen({
           the most urgent thing on the screen. */}
       {past.length > 0 && (
         <section className="mb-6">
-          <h2 className="mb-2 text-sm font-bold text-danger">עברו ולא נסגרו</h2>
+          <h2 className="mb-2 text-base font-bold text-danger">עברו ולא נסגרו</h2>
           <div className="flex flex-col gap-2">
             {past.map((e) => (
               <Editable key={e.id} event={e} editing={editing} setEditing={setEditing} reload={reload}>
