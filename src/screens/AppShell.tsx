@@ -185,7 +185,7 @@ export function AppShell() {
               {membership.org_name.trim().charAt(0)}
             </span>
           )}
-          <span className="text-[17px] font-bold tracking-[0.08em] text-white">
+          <span className="text-[1.0625rem] font-bold tracking-[0.08em] text-white">
             LEXA
           </span>
         </div>
@@ -204,7 +204,7 @@ export function AppShell() {
                 onClick={() => go(t.id)}
                 aria-current={here ? "page" : undefined}
                 className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-start
-                            text-[15px] transition-colors ${
+                            text-[0.9375rem] transition-colors ${
                               here
                                 ? "bg-brand/20 font-semibold text-white"
                                 : "font-medium text-sidebar-soft hover:bg-white/5 hover:text-white"
@@ -235,7 +235,7 @@ export function AppShell() {
                 {t.label}
                 {snap && COUNT[t.id](snap) > 0 && (
                   <span
-                    className={`ms-auto rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                    className={`ms-auto rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
                       t.id === "diary"
                         ? "bg-danger text-white"
                         : here

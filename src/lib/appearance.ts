@@ -30,7 +30,10 @@ export type Appearance = {
 };
 
 export const DEFAULTS: Appearance = {
-  theme: "system",
+  // Light, not "follow the machine". Following would hand the dark ground to
+  // every client who opens a questionnaire on a phone set to dark, without
+  // anybody having chosen it. The machine is an option, one press away.
+  theme: "light",
   font: "default",
   size: "normal",
   contrast: false,

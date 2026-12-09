@@ -100,7 +100,7 @@ export function SignedDocument({
           {/* The wording as agreed, not reflowed. A bracket still in it is a
               field nobody could fill, and it is meant to be visible. */}
           <div className="max-h-[60vh] overflow-y-auto rounded-md bg-ground p-4">
-            <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{text}</p>
+            <p className="whitespace-pre-wrap text-[0.9375rem] leading-relaxed">{text}</p>
           </div>
 
           {signature && (

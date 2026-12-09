@@ -19,42 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The database, before the site that talks to it.
-  #
-  # Until this existed, a migration was a file in the repository and a paste
-  # into a SQL editor by hand -- two things that have to be done in the right
-  # order by a person who is not watching the deploy. Get it wrong and the new
-  # site asks for a column that is not there yet, which is a white screen.
-  #
-  # Nothing happens here without the secret, so a fork or a checkout without
-  # it still builds. The connection string lives in the repository's secrets
-  # and nowhere else: GitHub hides it from the log, and it is never written
-  # into a file in the repository.
-  migrate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-
-      - name: Apply any migration the database has not seen
-        env:
-          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          if [ -z "$DB_URL" ]; then
-            echo "No SUPABASE_DB_URL secret is set, so migrations are still applied by hand."
-            echo "Add it under Settings -> Secrets and variables -> Actions -> Secrets."
-            exit 0
-          fi
-          # --include-all: a file whose timestamp is older than the newest one
-          # already applied is still a file the database has not seen.
-          # The yes is for the confirmation prompt, which has no terminal here.
-          yes | supabase db push --db-url "$DB_URL" --include-all
-
   build:
-    needs: migrate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,12 +29,66 @@ jobs:
           node-version: 22
           cache: npm
 
+      # Pinned rather than latest: a release that changes how db push reads a
+      # migration should be something we choose, not something that arrives on
+      # a Tuesday and touches the firm's database.
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
       - run: npm ci
 
       # The schema tests run against an in-process Postgres and need nothing
       # else, so a broken migration stops the deploy rather than reaching the
       # firm.
       - run: npm test
+
+      # The database, after the tests and before the site that talks to it.
+      #
+      # Until this existed, a migration was a file in the repository and a
+      # paste into a SQL editor by hand -- two things that have to be done in
+      # the right order by somebody who is not watching the deploy. Get the
+      # order wrong and the new site asks for a column that is not there yet,
+      # which is a white screen.
+      #
+      # After npm test on purpose: the schema tests build the whole database
+      # from these same files, so a migration that cannot apply fails here
+      # rather than on the firm's live data.
+      #
+      # Nothing happens without the secret, so a fork or a checkout without it
+      # still builds. The connection string lives in the repository's secrets
+      # and nowhere else: it is never written into a file here, and GitHub
+      # hides it from the log.
+      - name: Apply any migration the database has not seen
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "No SUPABASE_DB_URL secret is set, so migrations are still applied by hand."
+            echo "Add it under Settings -> Secrets and variables -> Actions -> Secrets."
+            exit 0
+          fi
+
+          # What it would do, before it does it. If the database has no record
+          # of the migrations it already has, this plan contains the whole
+          # history -- and running that would replay four years of files over
+          # a live schema. Refuse instead, loudly.
+          #
+          # --include-all: a file whose timestamp is older than the newest one
+          # already applied is still a file the database has not seen.
+          plan=$(supabase db push --db-url "$DB_URL" --include-all --dry-run 2>&1) || true
+          echo "$plan"
+
+          old=$(echo "$plan" | grep -oE '[0-9]{14}' | awk '$1 < 20261209070000' | head -5)
+          if [ -n "$old" ]; then
+            echo "Refusing to push: the plan contains migrations the database already has."
+            echo "$old"
+            echo "Mark the existing history as applied first, then run this again."
+            exit 1
+          fi
+
+          # The yes answers the confirmation, which has no terminal here.
+          yes | supabase db push --db-url "$DB_URL" --include-all
 
       # Vite silently builds a site with undefined configuration, and the
       # result is a white screen that says nothing. Better to stop here and say

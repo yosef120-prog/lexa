@@ -22,6 +22,12 @@ export function AccessibilityButton() {
   useEffect(() => {
     if (!open) return;
 
+    // The panel is drawn above its own button, so it comes first in the
+    // document: without this, Tab from the button walks past the panel into
+    // the page behind it, and somebody using a keyboard cannot reach a single
+    // one of these controls.
+    panel.current?.querySelector<HTMLElement>("button, input")?.focus();
+
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setOpen(false);

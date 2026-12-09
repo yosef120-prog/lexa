@@ -159,7 +159,7 @@ export function Dashboard({ go, snap }: { go: Go; snap: Snapshot | null }) {
               shows — and the row opens that client's card. */}
           {owed.length > 0 && (
             <div>
-              <h2 className="mb-2.5 text-[11px] font-bold tracking-[0.1em] text-muted">
+              <h2 className="mb-2.5 text-xs font-bold tracking-[0.1em] text-muted">
                 מסמכים שהלקוח עוד לא שלח
               </h2>
               {/* The one thing on this screen somebody has to chase wears a
@@ -201,7 +201,7 @@ export function Dashboard({ go, snap }: { go: Go; snap: Snapshot | null }) {
           )}
 
           <div>
-            <h2 className="mb-2.5 text-[11px] font-bold tracking-[0.1em] text-muted">
+            <h2 className="mb-2.5 text-xs font-bold tracking-[0.1em] text-muted">
               המשרד במספרים
             </h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -243,7 +243,7 @@ export function Dashboard({ go, snap }: { go: Go; snap: Snapshot | null }) {
               screen without the figures rather than a firm that looks broke. */}
           {snap.money && (
             <div>
-              <h2 className="mb-2.5 text-[11px] font-bold tracking-[0.1em] text-muted">
+              <h2 className="mb-2.5 text-xs font-bold tracking-[0.1em] text-muted">
                 כסף
               </h2>
               <div className="grid grid-cols-2 gap-3">

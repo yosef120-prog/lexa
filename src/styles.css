@@ -206,8 +206,11 @@ canvas.signature-pad {
   --font-display: "Rubik", ui-sans-serif, system-ui, sans-serif;
 }
 
-/* The whole scale at once, because every size in the product is written in
-   rem. Nothing moves relative to anything else; the page just gets bigger. */
+/* The whole scale at once. It works because every size in the product is
+   written in rem -- which is also why the handful of pixel literals that used
+   to be here were rewritten: a size the control cannot move is a size that
+   quietly stays small. Nothing moves relative to anything else; the page just
+   gets bigger. */
 :root[data-size="large"] {
   font-size: 112.5%;
 }
