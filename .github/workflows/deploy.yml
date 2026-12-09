@@ -19,7 +19,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The database, before the site that talks to it.
+  #
+  # Until this existed, a migration was a file in the repository and a paste
+  # into a SQL editor by hand -- two things that have to be done in the right
+  # order by a person who is not watching the deploy. Get it wrong and the new
+  # site asks for a column that is not there yet, which is a white screen.
+  #
+  # Nothing happens here without the secret, so a fork or a checkout without
+  # it still builds. The connection string lives in the repository's secrets
+  # and nowhere else: GitHub hides it from the log, and it is never written
+  # into a file in the repository.
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Apply any migration the database has not seen
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "No SUPABASE_DB_URL secret is set, so migrations are still applied by hand."
+            echo "Add it under Settings -> Secrets and variables -> Actions -> Secrets."
+            exit 0
+          fi
+          # --include-all: a file whose timestamp is older than the newest one
+          # already applied is still a file the database has not seen.
+          # The yes is for the confirmation prompt, which has no terminal here.
+          yes | supabase db push --db-url "$DB_URL" --include-all
+
   build:
+    needs: migrate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
