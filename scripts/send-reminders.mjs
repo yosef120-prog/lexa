@@ -203,6 +203,7 @@ async function main() {
   const query = new URLSearchParams({
     select: "id,kind,title,location,starts_at,all_day,matter:matters(ref_no,name)",
     deleted_at: "is.null",
+    settled_at: "is.null",
     reminded_at: "is.null",
     remind_at: `lte.${now}`,
     starts_at: `gte.${now}`,

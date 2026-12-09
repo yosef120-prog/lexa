@@ -18,8 +18,12 @@ export function MatterEvents({
 
   // The next thing due is the fact this panel exists to surface, so it is not
   // buried under a list of everything that ever happened.
-  const next = events.find((e) => daysAway(e.starts_at) >= 0) ?? null;
-  const overdue = events.filter((e) => daysAway(e.starts_at) < 0);
+  const next = events.find((e) => daysAway(e.starts_at) >= 0 && !e.settled_at) ?? null;
+  // A date that was closed off is not overdue. It stays counted in the line at
+  // the bottom, so the panel never claims the matter has fewer dates than it
+  // does, but it is no longer red.
+  const overdue = events.filter((e) => daysAway(e.starts_at) < 0 && !e.settled_at);
+  const settled = events.filter((e) => e.settled_at).length;
 
   return (
     <Card className="flex flex-col gap-3">
@@ -48,9 +52,17 @@ export function MatterEvents({
         )
       )}
 
-      {events.length > (next ? 1 : 0) + overdue.length && (
+      {events.length > (next ? 1 : 0) + overdue.length + settled && (
         <p className="text-xs text-muted">
-          ועוד {events.length - (next ? 1 : 0) - overdue.length} מאוחרים יותר — ראה ביומן.
+          ועוד {events.length - (next ? 1 : 0) - overdue.length - settled} מאוחרים יותר —
+          ראה ביומן.
+        </p>
+      )}
+
+      {settled > 0 && (
+        <p className="text-xs text-muted">
+          {settled === 1 ? "מועד אחד בתיק נסגר." : `${settled} מועדים בתיק נסגרו.`} הם ביומן,
+          תחת ״מועדים שנסגרו״.
         </p>
       )}
 

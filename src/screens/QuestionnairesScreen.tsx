@@ -203,7 +203,10 @@ function Row({
             <button
               type="button"
               onClick={() => onOpenClient(intake.client!.id)}
-              className="truncate text-sm font-semibold underline-offset-2 hover:underline"
+              // Twenty pixels tall before this, which is a thumb's worth of
+              // guesswork. The baseline stays where it was; only the box the
+              // finger has to find grows.
+              className="truncate py-1.5 text-sm font-semibold underline-offset-2 hover:underline"
             >
               {intake.client.name}
             </button>

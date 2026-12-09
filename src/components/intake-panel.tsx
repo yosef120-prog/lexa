@@ -57,7 +57,11 @@ export function IntakePanel({
   onEditForms: () => void;
 }) {
   const { membership } = useAuth();
-  const [forms, setForms] = useState<IntakeForm[]>([]);
+  // Null while they are still coming. Starting at the empty array made the
+  // card say "עוד לא הוגדר שאלון" for as long as the request took, next to a
+  // button offering to define one -- so the honest answer to a slow line was
+  // to build a second copy of a questionnaire the firm already had.
+  const [forms, setForms] = useState<IntakeForm[] | null>(null);
   const [connected, setConnected] = useState(false);
   const [sending, setSending] = useState(false);
   const [freshLink, setFreshLink] = useState<{
@@ -83,7 +87,7 @@ export function IntakePanel({
     setError(null);
     try {
       const { intake, reused } = await sendIntake(orgId, clientId, formId);
-      const form = forms.find((f) => f.id === formId);
+      const form = (forms ?? []).find((f) => f.id === formId);
       // Shown immediately, because the link is the product of the click and
       // making someone hunt for it afterwards is how it does not get sent.
       setFreshLink({
@@ -175,7 +179,9 @@ export function IntakePanel({
         </div>
       )}
 
-      {forms.length === 0 ? (
+      {forms === null ? (
+        <p className="text-sm text-muted">טוען...</p>
+      ) : forms.length === 0 ? (
         <div className="flex flex-col items-start gap-2">
           <p className="text-sm text-ink-soft">עוד לא הוגדר שאלון.</p>
           <Button onClick={onEditForms}>הגדר שאלון</Button>

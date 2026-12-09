@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { SearchBox } from "@/components/search-box";
 import { ReminderBanner } from "@/components/reminder-banner";
@@ -120,11 +120,21 @@ export function AppShell() {
 
   // Read again on every move between screens. A number that was right when
   // the session started and wrong ever since is worse than no number.
+  //
+  // Named rather than inline because a screen that changes one of these
+  // numbers needs to say so: closing a date in the diary has to move the red
+  // count beside it, or the thing looks broken for as long as you stay there.
+  const loadCounts = useCallback(async () => {
+    try {
+      setSnap(await loadSnapshot());
+    } catch (e) {
+      console.warn("dashboard unavailable", e);
+    }
+  }, []);
+
   useEffect(() => {
-    loadSnapshot()
-      .then(setSnap)
-      .catch((e) => console.warn("dashboard unavailable", e));
-  }, [tab, settings]);
+    void loadCounts();
+  }, [loadCounts, tab, settings]);
 
   if (!membership) return null;
 
@@ -413,7 +423,10 @@ export function AppShell() {
           ) : tab === "tasks" && !openMatter ? (
             <TasksScreen onOpenMatter={openMatterFrom} />
           ) : tab === "diary" && !openMatter ? (
-            <DiaryScreen onOpenMatter={openMatterFrom} />
+            <DiaryScreen
+              onOpenMatter={openMatterFrom}
+              onCountsChanged={() => void loadCounts()}
+            />
           ) : openMatter ? (
             <MatterScreen
               matterId={openMatter}

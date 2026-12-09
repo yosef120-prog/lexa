@@ -4,14 +4,45 @@ import { isDue, isMine, type CalendarEvent, type EventKind, type Reminder } from
 
 export * from "@/lib/calendar-format";
 
-const SELECT = "id, kind, title, location, starts_at, ends_at, all_day, matter:matters(id, ref_no, name)";
+const SELECT =
+  "id, kind, title, location, starts_at, ends_at, all_day, settled_at, payment:payment_milestones(id), matter:matters(id, ref_no, name)";
 
 function normalise(rows: unknown[]): CalendarEvent[] {
   return (rows ?? []).map((row) => {
-    const { matter, ...rest } = row as Omit<CalendarEvent, "matter"> & { matter: unknown };
+    const { matter, payment, ...rest } = row as Omit<CalendarEvent, "matter" | "payment"> & {
+      matter: unknown;
+      payment: unknown;
+    };
     const m = matter as CalendarEvent["matter"][] | CalendarEvent["matter"];
-    return { ...rest, matter: Array.isArray(m) ? (m[0] ?? null) : m };
+    return {
+      ...rest,
+      // Empty for anyone who may not see the firm's money, which is the right
+      // answer for them: they get the ordinary close button.
+      payment: Array.isArray(payment) ? (payment as { id: string }[]) : [],
+      matter: Array.isArray(m) ? (m[0] ?? null) : m,
+    };
   });
+}
+
+/**
+ * Marking a date as dealt with.
+ *
+ * A plain update: unlike cancelling, the row stays visible to the read policy
+ * afterwards, so there is nothing for a function to work around. The trigger on
+ * the table undoes this by itself if the date is ever moved.
+ */
+export async function settleEvent(id: string): Promise<void> {
+  const { error } = await supabase
+    .from("events")
+    .update({ settled_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw new Error(describeDbError(error));
+}
+
+/** Changed your mind: back into the list of what is still open. */
+export async function reopenEvent(id: string): Promise<void> {
+  const { error } = await supabase.from("events").update({ settled_at: null }).eq("id", id);
+  if (error) throw new Error(describeDbError(error));
 }
 
 /** Everything still ahead, plus anything already past that nobody closed off. */
@@ -35,17 +66,26 @@ export async function listDueReminders(userId: string): Promise<Reminder[]> {
   const { data, error } = await supabase
     .from("events")
     .select(
-      "id, kind, title, location, starts_at, ends_at, all_day, remind_at, created_by, matter:matters(id, ref_no, name, lead_user_id)",
+      "id, kind, title, location, starts_at, ends_at, all_day, settled_at, remind_at, created_by, payment:payment_milestones(id), matter:matters(id, ref_no, name, lead_user_id)",
     )
     .lte("remind_at", new Date().toISOString())
+    // A date somebody has closed off is not asking for anything.
+    .is("settled_at", null)
     .order("starts_at", { ascending: true })
     .limit(50);
   if (error) throw new Error(describeDbError(error));
 
   const rows = (data ?? []).map((row) => {
-    const { matter, ...rest } = row as Omit<Reminder, "matter"> & { matter: unknown };
+    const { matter, payment, ...rest } = row as Omit<Reminder, "matter" | "payment"> & {
+      matter: unknown;
+      payment: unknown;
+    };
     const m = matter as Reminder["matter"][] | Reminder["matter"];
-    return { ...rest, matter: Array.isArray(m) ? (m[0] ?? null) : m } as Reminder;
+    return {
+      ...rest,
+      payment: Array.isArray(payment) ? (payment as { id: string }[]) : [],
+      matter: Array.isArray(m) ? (m[0] ?? null) : m,
+    } as Reminder;
   });
 
   const now = new Date();

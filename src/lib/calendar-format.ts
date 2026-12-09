@@ -24,6 +24,11 @@ export type CalendarEvent = {
   starts_at: string;
   ends_at: string | null;
   all_day: boolean;
+  /** Set once somebody said the date was dealt with. Not a cancellation. */
+  settled_at: string | null;
+  /** The payment this date came from, when it came from one. A payment is
+   *  closed by being paid, so the diary does not offer to close it. */
+  payment: { id: string }[];
   matter: { id: string; ref_no: number; name: string } | null;
 };
 

@@ -3239,6 +3239,152 @@ check(
   }),
   null,
 );
+console.log("\nschema · a date that passed can be closed");
+
+const closable = await asUser(UID_A, async () => {
+  return (await db.query(`
+    insert into public.events (org_id, matter_id, kind, title, starts_at)
+    values ('${orgA}', '${matterA1.id}', 'hearing', 'דיון שהיה',
+            now() - interval '5 days')
+    returning id
+  `)).rows[0].id;
+});
+
+check(
+  "a date starts open",
+  await asUser(UID_A, async () =>
+    (await db.query(`select settled_at from public.events where id = '${closable}'`))
+      .rows[0].settled_at,
+  ),
+  null,
+);
+
+check(
+  "closing it is a plain update, and it sticks",
+  await asUser(UID_A, async () => {
+    await db.query(`
+      update public.events set settled_at = now() where id = '${closable}'
+    `);
+    return (await db.query(`
+      select settled_at is not null as shut from public.events where id = '${closable}'
+    `)).rows[0].shut;
+  }),
+  true,
+);
+
+// The one that would have bitten: a hearing closed in December and then moved
+// to March is a hearing to attend in March.
+check(
+  "moving the date opens it again",
+  await asUser(UID_A, async () => {
+    await db.query(`
+      update public.events set starts_at = now() + interval '90 days'
+      where id = '${closable}'
+    `);
+    return (await db.query(`
+      select settled_at from public.events where id = '${closable}'
+    `)).rows[0].settled_at;
+  }),
+  null,
+);
+
+check(
+  "an edit that is not the date leaves the closing alone",
+  await asUser(UID_A, async () => {
+    await db.query(`
+      update public.events set settled_at = now(), title = 'דיון שהיה'
+      where id = '${closable}'
+    `);
+    await db.query(`
+      update public.events set location = 'אולם 3' where id = '${closable}'
+    `);
+    return (await db.query(`
+      select settled_at is not null as shut from public.events where id = '${closable}'
+    `)).rows[0].shut;
+  }),
+  true,
+);
+
+check(
+  "another firm cannot close a date of ours",
+  await asUser(UID_B, async () => {
+    await db.query(`
+      update public.events set settled_at = null where id = '${closable}'
+    `);
+    return (await db.query(`
+      select settled_at is not null as shut from public.events where id = '${closable}'
+    `)).rows[0]?.shut ?? "hidden";
+  }),
+  "hidden",
+);
+
+console.log("\nschema · a deleted client can come back");
+
+const gone = await asUser(UID_A, async () => {
+  const id = (await db.query(`
+    insert into public.clients (org_id, name, kind, national_id)
+    values ('${orgA}', 'חזר הביתה', 'individual', '123456782') returning id
+  `)).rows[0].id;
+  await db.query(`select public.soft_delete_client('${id}')`);
+  return id;
+});
+
+check(
+  "the firm sees who it deleted",
+  await asUser(UID_A, async () =>
+    (await db.query(`
+      select name from public.list_deleted_clients() where id = '${gone}'
+    `)).rows[0]?.name,
+  ),
+  "חזר הביתה",
+);
+
+check(
+  "another firm sees nothing of ours",
+  await asUser(UID_B, async () =>
+    (await db.query(`
+      select count(*)::int as n from public.list_deleted_clients() where id = '${gone}'
+    `)).rows[0].n,
+  ),
+  0,
+);
+
+check(
+  "a live client with the same number is flagged before the click",
+  await asUser(UID_A, async () => {
+    await db.query(`
+      insert into public.clients (org_id, name, kind, national_id)
+      values ('${orgA}', 'אחר עם אותו מספר', 'individual', '123456782')
+    `);
+    return (await db.query(`
+      select number_taken from public.list_deleted_clients() where id = '${gone}'
+    `)).rows[0].number_taken;
+  }),
+  true,
+);
+
+check(
+  "and the client comes back",
+  await asUser(UID_A, async () => {
+    await db.query(`select public.restore_client('${gone}')`);
+    return (await db.query(`
+      select count(*)::int as n from public.clients
+      where id = '${gone}' and deleted_at is null
+    `)).rows[0].n;
+  }),
+  1,
+);
+
+check(
+  "once back, they are off the deleted list",
+  await asUser(UID_A, async () =>
+    (await db.query(`
+      select count(*)::int as n from public.list_deleted_clients() where id = '${gone}'
+    `)).rows[0].n,
+  ),
+  0,
+);
+
 check(
   "another firm cannot touch it",
   await asUser(UID_B, async () => {

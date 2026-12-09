@@ -133,3 +133,50 @@ export async function softDeleteClient(id: string): Promise<void> {
     throw new Error(named ? DELETE_TROUBLE[named] : describeDbError(error));
   }
 }
+
+/** A client who was deleted, as the undo list shows them. */
+export type DeletedClient = {
+  id: string;
+  name: string;
+  national_id: string | null;
+  phone: string | null;
+  deleted_at: string;
+  matter_count: number;
+  /** Somebody live already holds this identity number. */
+  number_taken: boolean;
+};
+
+/**
+ * Who has been deleted.
+ *
+ * A function and not a select, because a deleted client is invisible to the
+ * read policy by design -- that is what the delete does.
+ *
+ * An empty list on failure rather than a thrown error: this is the quiet
+ * section at the bottom of the screen, and a firm with nothing deleted and a
+ * firm whose database has not been updated yet should both just see the
+ * clients they have.
+ */
+export async function listDeletedClients(): Promise<DeletedClient[]> {
+  const { data, error } = await supabase.rpc("list_deleted_clients");
+  if (error) {
+    console.warn("deleted clients unavailable", error);
+    return [];
+  }
+  return (data ?? []) as DeletedClient[];
+}
+
+/** The way back. In the database since the deletes were written, and until
+ *  now nothing ever called it. */
+export async function restoreClient(id: string): Promise<void> {
+  const { error } = await supabase.rpc("restore_client", { p_client_id: id });
+  if (error) {
+    if (error.message.includes("NOT_FOUND")) {
+      throw new Error("הלקוח כבר חזר לרשימה.");
+    }
+    if (error.message.includes("FORBIDDEN")) {
+      throw new Error("רק בעל המשרד או עורך דין יכולים להחזיר לקוח.");
+    }
+    throw new Error(describeDbError(error));
+  }
+}

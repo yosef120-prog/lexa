@@ -72,7 +72,10 @@ export async function loadSnapshot(): Promise<Snapshot> {
     countOf("tasks", (q) => q.eq("status", "open").lt("due_date", today.slice(0, 10))),
     // The next week, which is the horizon a person can actually act on.
     countOf("events", (q) => q.gte("starts_at", now).lte("starts_at", inDays(7))),
-    countOf("events", (q) => q.lt("starts_at", today)),
+    // Only the ones still open. Counting every date that had passed made a red
+    // number that could never reach zero, because until now there was no way
+    // to say a hearing had happened.
+    countOf("events", (q) => q.lt("starts_at", today).is("settled_at", null)),
     // Not the expired ones. A link that has run out is not waiting for
     // anybody — it will never come back — and counting it leaves a number on
     // the dashboard that nothing the firm does can bring down.

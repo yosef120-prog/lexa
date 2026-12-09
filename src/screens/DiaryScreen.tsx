@@ -6,6 +6,8 @@ import {
   googleCalendarUrl,
   listUpcoming,
   relativeWhen,
+  reopenEvent,
+  settleEvent,
   type CalendarEvent,
 } from "@/lib/events";
 import { EventForm } from "@/components/event-form";
@@ -18,7 +20,15 @@ import { Button, Card, ErrorNote } from "@/components/ui";
  * Sorted by urgency rather than grouped by matter, because the question this
  * screen answers is "what is coming at me", not "what is in that file".
  */
-export function DiaryScreen({ onOpenMatter }: { onOpenMatter: (id: string) => void }) {
+export function DiaryScreen({
+  onOpenMatter,
+  onCountsChanged,
+}: {
+  onOpenMatter: (id: string) => void;
+  /** The red number lives in the shell, which reloads it only on a change of
+   *  screen. Closing a date here has to move it, or the fix looks broken. */
+  onCountsChanged?: () => void;
+}) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
@@ -40,8 +50,12 @@ export function DiaryScreen({ onOpenMatter }: { onOpenMatter: (id: string) => vo
     void reload();
   }, [reload]);
 
-  const past = events.filter((e) => daysAway(e.starts_at) < 0);
-  const ahead = events.filter((e) => daysAway(e.starts_at) >= 0);
+  // Three groups now, not two. A date that passed and was dealt with leaves
+  // the red one -- which is the whole point: before this, "עברו ולא נסגרו"
+  // could never empty, and the red number beside the diary only ever grew.
+  const past = events.filter((e) => daysAway(e.starts_at) < 0 && !e.settled_at);
+  const ahead = events.filter((e) => daysAway(e.starts_at) >= 0 && !e.settled_at);
+  const settled = events.filter((e) => e.settled_at);
 
   return (
     <div className="mx-auto w-full max-w-3xl 2xl:max-w-5xl p-4 sm:p-6">
@@ -78,7 +92,17 @@ export function DiaryScreen({ onOpenMatter }: { onOpenMatter: (id: string) => vo
           <div className="flex flex-col gap-2">
             {past.map((e) => (
               <Editable key={e.id} event={e} editing={editing} setEditing={setEditing} reload={reload}>
-                <EventRow event={e} onOpenMatter={onOpenMatter} onEdit={setEditing} overdue />
+                <EventRow
+                  event={e}
+                  onOpenMatter={onOpenMatter}
+                  onEdit={setEditing}
+                  onSettle={async () => {
+                    await settleEvent(e.id);
+                    await reload();
+                    onCountsChanged?.();
+                  }}
+                  overdue
+                />
               </Editable>
             ))}
           </div>
@@ -91,6 +115,18 @@ export function DiaryScreen({ onOpenMatter }: { onOpenMatter: (id: string) => vo
         </Card>
       )}
 
+      {settled.length > 0 && (
+        <SettledGroup
+          events={settled}
+          onOpenMatter={onOpenMatter}
+          onReopen={async (id) => {
+            await reopenEvent(id);
+            await reload();
+            onCountsChanged?.();
+          }}
+        />
+      )}
+
       <div className="flex flex-col gap-2">
         {ahead.map((e) => (
           <Editable key={e.id} event={e} editing={editing} setEditing={setEditing} reload={reload}>
@@ -99,6 +135,49 @@ export function DiaryScreen({ onOpenMatter }: { onOpenMatter: (id: string) => vo
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * What has been closed off, out of the way but not gone.
+ *
+ * Collapsed, because the list only grows and nobody opens the diary to read
+ * it. Kept, because a date closed by mistake would otherwise vanish from every
+ * screen with no way back -- the same trap as a client deleted by mistake.
+ */
+function SettledGroup({
+  events,
+  onOpenMatter,
+  onReopen,
+}: {
+  events: CalendarEvent[];
+  onOpenMatter: (id: string) => void;
+  onReopen: (id: string) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="mb-6">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="mb-2 flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted"
+      >
+        <span aria-hidden>{open ? "▾" : "◂"}</span>
+        {count(events.length, "מועד אחד שנסגר", "מועדים שנסגרו")}
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2">
+          {events.map((e) => (
+            <EventRow
+              key={e.id}
+              event={e}
+              onOpenMatter={onOpenMatter}
+              onSettle={() => onReopen(e.id)}
+            />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -136,15 +215,24 @@ export function EventRow({
   event,
   onOpenMatter,
   onEdit,
+  onSettle,
   overdue = false,
 }: {
   event: CalendarEvent;
   onOpenMatter?: (id: string) => void;
   onEdit?: (event: CalendarEvent) => void;
+  /** Null for a date nobody should close here. */
+  onSettle?: () => Promise<void>;
   overdue?: boolean;
 }) {
   const days = daysAway(event.starts_at);
   const soon = days >= 0 && days <= 2;
+  const [settling, setSettling] = useState(false);
+  const [settleError, setSettleError] = useState<string | null>(null);
+  // A payment date is closed by being paid, and the payments panel on the
+  // matter is where that is said. Closing it here would take an unpaid payment
+  // off the one screen that was still asking about it.
+  const isPayment = event.payment.length > 0;
 
   return (
     <Card className={`flex items-start justify-between gap-4 p-4 ${overdue ? "border-danger/40 bg-danger/5" : ""}`}>
@@ -195,6 +283,43 @@ export function EventRow({
           >
             ערוך
           </button>
+        )}
+        {/* Reopening is always offered: a payment date cannot be closed here,
+            but one that somehow is must have a way back. */}
+        {onSettle && (!isPayment || event.settled_at) && (
+          <button
+            type="button"
+            disabled={settling}
+            onClick={async () => {
+              setSettling(true);
+              setSettleError(null);
+              try {
+                await onSettle();
+              } catch (e) {
+                setSettleError(e instanceof Error ? e.message : String(e));
+              } finally {
+                setSettling(false);
+              }
+            }}
+            className="flex min-h-11 items-center text-xs font-semibold text-brand
+                       underline underline-offset-2 disabled:opacity-50"
+          >
+            {settling
+              ? "סוגר..."
+              : event.settled_at
+                ? "החזר לרשימה"
+                : "היה — סגור"}
+          </button>
+        )}
+        {onSettle && isPayment && !event.settled_at && (
+          <span className="max-w-40 text-end text-xs text-muted">
+            מועד תשלום. סוגרים אותו בסימון ״שולם״ בלוח התשלומים של התיק.
+          </span>
+        )}
+        {settleError && (
+          <span className="max-w-40 text-end text-xs font-semibold text-danger">
+            {settleError}
+          </span>
         )}
       </div>
     </Card>

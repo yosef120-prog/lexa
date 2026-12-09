@@ -3,9 +3,12 @@ import { useAuth } from "@/lib/auth";
 import {
   createClient,
   listClients,
+  listDeletedClients,
+  restoreClient,
   runConflictCheck,
   type Client,
   type ConflictHit,
+  type DeletedClient,
 } from "@/lib/clients";
 import { count } from "@/lib/hebrew";
 import { NationalIdField } from "@/components/national-id-field";
@@ -19,13 +22,16 @@ const SOURCE_LABEL: Record<string, string> = {
 
 export function ClientsScreen({ onOpenClient }: { onOpenClient: (id: string) => void }) {
   const [clients, setClients] = useState<Client[]>([]);
+  const [deleted, setDeleted] = useState<DeletedClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
-      setClients(await listClients());
+      const [live, gone] = await Promise.all([listClients(), listDeletedClients()]);
+      setClients(live);
+      setDeleted(gone);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -100,7 +106,102 @@ export function ClientsScreen({ onOpenClient }: { onOpenClient: (id: string) => 
           </table>
         </Card>
       )}
+
+      {deleted.length > 0 && (
+        <DeletedClients clients={deleted} onRestored={reload} />
+      )}
     </div>
+  );
+}
+
+/**
+ * The way back from a delete.
+ *
+ * At the bottom and folded shut, because on most days there is nothing here to
+ * read. It exists because until now a client deleted by mistake was gone from
+ * every screen in the app, and the only way back was somebody with a database
+ * password.
+ */
+function DeletedClients({
+  clients,
+  onRestored,
+}: {
+  clients: DeletedClient[];
+  onRestored: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <section className="mt-8">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted"
+      >
+        <span aria-hidden>{open ? "▾" : "◂"}</span>
+        {count(clients.length, "לקוח אחד שנמחק", "לקוחות שנמחקו")}
+      </button>
+
+      {open && (
+        <Card className="mt-2 flex flex-col gap-3">
+          <p className="text-xs text-muted">
+            מחיקה לא מוחקת באמת: התיקים, החשבונות והרישומים נשארים. החזרה כאן
+            מחזירה את הכרטיס לרשימה. שאלונים שבוטלו עם המחיקה לא חוזרים לפעול —
+            צריך לשלוח חדש.
+          </p>
+
+          {error && <ErrorNote>{error}</ErrorNote>}
+
+          <ul className="flex flex-col gap-2">
+            {clients.map((c) => (
+              <li
+                key={c.id}
+                className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-2"
+              >
+                <div className="flex flex-col">
+                  <span className="text-sm font-semibold">{c.name}</span>
+                  <span className="text-xs text-ink-soft">
+                    נמחק ב־{new Date(c.deleted_at).toLocaleDateString("he-IL")}
+                    {c.national_id && ` · ${c.national_id}`}
+                    {c.matter_count > 0 &&
+                      ` · ${count(c.matter_count, "תיק אחד פתוח", "תיקים פתוחים")}`}
+                  </span>
+                  {/* Said before the click, not after: two cards with the same
+                      number are two cards a returning questionnaire cannot
+                      choose between. */}
+                  {c.number_taken && (
+                    <span className="text-xs font-semibold text-warning">
+                      יש כבר לקוח פעיל עם אותו מספר זהות. אחרי ההחזרה יהיו שני
+                      כרטיסים עם אותו מספר.
+                    </span>
+                  )}
+                </div>
+                <Button
+                  variant="secondary"
+                  disabled={busy !== null}
+                  onClick={async () => {
+                    setBusy(c.id);
+                    setError(null);
+                    try {
+                      await restoreClient(c.id);
+                      await onRestored();
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : String(e));
+                    } finally {
+                      setBusy(null);
+                    }
+                  }}
+                >
+                  {busy === c.id ? "מחזיר..." : "החזר לרשימה"}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </section>
   );
 }
 
