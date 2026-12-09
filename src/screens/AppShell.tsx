@@ -307,7 +307,9 @@ export function AppShell() {
                   setSettings(false);
                   go("team");
                 }}
-                className={`truncate text-sm underline-offset-4 hover:underline ${
+                // py so a thumb has something to hit: on a phone this is the
+                // way to the firm's own screen, and it was twenty pixels tall.
+                className={`truncate py-1.5 text-sm underline-offset-4 hover:underline ${
                   tab === "team" && !settings
                     ? "font-semibold text-brand"
                     : "text-muted"
