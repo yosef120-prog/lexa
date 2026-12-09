@@ -6,7 +6,7 @@ import {
   type IntakeQuestion,
   type QuestionType,
 } from "@/lib/intake";
-import { describeFields, fillBlank, findBlanks, type FieldSource } from "@/lib/template-fields";
+import { describeFields, fillBlank, findBlanks, offerFor, type FieldSource } from "@/lib/template-fields";
 import { Button, ErrorNote, Field } from "@/components/ui";
 
 export type QuestionDraft = {
@@ -188,27 +188,39 @@ export function QuestionEditor({
                   ? "יש בנוסח מקום ריק אחד שלא יתמלא:"
                   : `יש בנוסח ${blanks.length} מקומות ריקים שלא יתמלאו:`}
               </span>
-              {blanks.map((b) => (
-                <div key={b.start} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 text-ink-soft">{b.context}</span>
-                  {b.suggestion ? (
-                    <button
-                      type="button"
-                      onClick={() => set("body", fillBlank(draft.body, b, b.suggestion as string))}
-                      className="shrink-0 rounded bg-surface px-2 py-1 font-semibold text-brand
-                                 underline-offset-2 hover:underline"
-                    >
-                      הפוך ל[{b.suggestion}]
-                    </button>
-                  ) : (
-                    // Nothing here is safe to guess: the words around it name
-                    // no field, or they name one the text already uses.
-                    <span className="shrink-0 text-muted">
-                      מחק את הקווים וכתוב במקומם בסוגריים מרובעים מה צריך להופיע כאן
-                    </span>
-                  )}
-                </div>
-              ))}
+              {blanks.map((b) => {
+                // Offered only where the fill is beyond doubt. A word lifted
+                // out of a sentence can land on a question that merely shares
+                // a word with it, and then the document reads the wrong answer
+                // with nothing on screen to say so.
+                const offer = b.suggestion ? offerFor(b.suggestion, earlier) : { ok: false };
+                return (
+                  <div key={b.start} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="min-w-0 text-ink-soft">{b.context}</span>
+                    {b.suggestion && offer.ok ? (
+                      <button
+                        type="button"
+                        onClick={() => set("body", fillBlank(draft.body, b, b.suggestion as string))}
+                        className="shrink-0 rounded bg-surface px-2 py-1 font-semibold text-brand
+                                   underline-offset-2 hover:underline"
+                      >
+                        הפוך ל[{b.suggestion}]
+                      </button>
+                    ) : offer.reads ? (
+                      <span className="shrink-0 text-ink-soft">
+                        ״{b.suggestion}״ היה נמשך מהשאלה ״{offer.reads}״. כתוב בסוגריים מרובעים שם
+                        אחר, או הוסף שאלה שנקראת כך.
+                      </span>
+                    ) : (
+                      // The words around it name no field, or they name one
+                      // the text already uses.
+                      <span className="shrink-0 text-ink-soft">
+                        מחק את הקווים וכתוב במקומם בסוגריים מרובעים מה צריך להופיע כאן
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
           {fields.length > 0 && (

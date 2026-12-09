@@ -404,7 +404,10 @@ export function findBlanks(body: string): Blank[] {
     const bare = word ? unprefixed(word) : "";
     const letters = bare.replace(/[^\p{L}]/gu, "");
     const suggestion =
-      letters.length >= 2 && !NEVER_A_FIELD.has(fieldKey(bare)) && !taken.has(fieldKey(bare))
+      letters.length >= 2 &&
+      !NEVER_A_FIELD.has(fold(word)) &&
+      !NEVER_A_FIELD.has(fieldKey(bare)) &&
+      !taken.has(fieldKey(bare))
         ? bare
         : null;
 
@@ -432,4 +435,30 @@ export function findBlanks(body: string): Blank[] {
 /** The same text with one blank written as a field, and nothing else touched. */
 export function fillBlank(body: string, blank: Blank, token: string): string {
   return `${body.slice(0, blank.start)}[${token}]${body.slice(blank.end)}`;
+}
+
+/**
+ * Whether a name is safe to turn into a field in one click, and what it would
+ * read if it is not.
+ *
+ * A word lifted out of a sentence can land on a question that merely shares a
+ * word with it. "דירה" finds "האם הדירה רשומה על שמך?", and the power of
+ * attorney would quietly read "ובמספר דירה כן"; "מספר" finds "מספר תעודת
+ * זהות" and would print an identity number into an address. A bracket filled
+ * with the wrong thing is worse than one filled with nothing, because nothing
+ * is what shows.
+ *
+ * So the click is offered only where the fill is beyond doubt: a detail the
+ * system knows by itself, a question called exactly that, or nothing yet —
+ * which the firm is then asked to add a question for.
+ */
+export function offerFor(
+  token: string,
+  questions: TemplateQuestion[],
+): { ok: boolean; reads?: string } {
+  const { source, questionId } = classify(token, questions);
+  if (source !== "answer") return { ok: true };
+  const q = questions.find((x) => x.id === questionId);
+  if (q && fieldKey(q.label) === fieldKey(token)) return { ok: true };
+  return { ok: false, reads: q?.label };
 }

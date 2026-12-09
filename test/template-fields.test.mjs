@@ -5,7 +5,7 @@
  * a stranger's identity number, or last year's date, into a document somebody
  * signs; a field silently left out makes it read as complete when it is not.
  */
-import { fillTemplate, filledText, describeFields, classify, formatDate, findBlanks, fillBlank } from "../src/lib/template-fields.ts";
+import { fillTemplate, filledText, describeFields, classify, formatDate, findBlanks, fillBlank, offerFor } from "../src/lib/template-fields.ts";
 
 let failures = 0;
 let checks = 0;
@@ -188,6 +188,19 @@ check("a name already bracketed is not offered again", findBlanks("[רחוב] ו
 // The date fills itself once it is a bracket, which is the point of saying so.
 check("a date line suggests the date", findBlanks("תאריך: ______")[0].suggestion, "תאריך");
 check("and as a bracket it fills from today", classify("תאריך", questions).source, "date");
+
+
+// A word lifted out of a sentence can land on a question that merely shares a
+// word with it. Filling it would put "כן" where a flat number belongs, and a
+// signed document would read as though somebody had meant it.
+check("a loose match is not offered in one click", offerFor("דירה", questions).ok, false);
+check("and the firm is told which question it would have read", offerFor("דירה", [{ id: "own", label: "האם הדירה רשומה על שמך?", type: "yes_no" }]).reads, "האם הדירה רשומה על שמך?");
+check("a number would have read the identity number", offerFor("מספר", questions).ok, false);
+check("a question called exactly that is offered", offerFor("רחוב", questions).ok, true);
+check("a street wearing a prefix too", offerFor("ברחוב", questions).ok, true);
+check("a name nothing answers yet is offered, and asks for a question", offerFor("קומה", questions).ok, true);
+check("and so is the date, which fills itself", offerFor("תאריך", questions).ok, true);
+check("and the client's own name", offerFor("שם הלקוחות", questions).ok, true);
 
 console.log(`\n${checks - failures}/${checks} checks passed\n`);
 process.exit(failures === 0 ? 0 : 1);
