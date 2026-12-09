@@ -11,6 +11,7 @@ export function TeamScreen({
     tasks: () => void;
     diary: () => void;
     clients: () => void;
+    intakes: () => void;
     client: (id: string) => void;
   };
 }) {

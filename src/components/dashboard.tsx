@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import type { Snapshot } from "@/lib/dashboard";
 import { listOutstandingDocuments, type OutstandingIntake } from "@/lib/intake";
 import { formatMoney } from "@/lib/billing";
+import { firstName } from "@/lib/hebrew";
 import { Card } from "@/components/ui";
 
 type Go = {
@@ -10,6 +11,8 @@ type Go = {
   tasks: () => void;
   diary: () => void;
   clients: () => void;
+  /** The questionnaires screen, whose first group is the one this row names. */
+  intakes: () => void;
   /** Straight to one client's card, because chasing a document starts there. */
   client: (id: string) => void;
 };
@@ -52,9 +55,9 @@ export function Dashboard({ go, snap }: { go: Go; snap: Snapshot | null }) {
     year: "numeric",
     timeZone: "Asia/Jerusalem",
   }).format(new Date());
-  const firstName = (
-    session?.user.user_metadata?.full_name as string | undefined
-  )?.split(" ")[0];
+  const greetBy = firstName(
+    session?.user.user_metadata?.full_name as string | undefined,
+  );
 
   const needs = snap
     ? [
@@ -79,7 +82,11 @@ export function Dashboard({ go, snap }: { go: Go; snap: Snapshot | null }) {
           label: "שאלונים שחזרו וטרם נקראו",
           one: "שאלון שחזר וטרם נקרא",
           tone: "good" as const,
-          onClick: go.clients,
+          // The questionnaires screen, not the clients table. Both of these
+          // rows used to land on a list of names, which is not where the
+          // answers are: the screen that opens here has "חזרו — ממתינים לך"
+          // at the top of it.
+          onClick: go.intakes,
         },
         // The questionnaires missing documents are not counted here. A number
         // cannot be chased; the list below names the client and the documents.
@@ -98,7 +105,7 @@ export function Dashboard({ go, snap }: { go: Go; snap: Snapshot | null }) {
       <div>
         <h1 className="font-display text-3xl font-semibold tracking-tight">
           {greeting}
-          {firstName ? `, ${firstName}` : ""}
+          {greetBy ? `, ${greetBy}` : ""}
         </h1>
         <p className="mt-1 text-sm text-muted">{today}</p>
       </div>
@@ -220,7 +227,7 @@ export function Dashboard({ go, snap }: { go: Go; snap: Snapshot | null }) {
                 n={snap.intakes.waiting}
                 label="שאלונים בהמתנה"
                 icon="intakes"
-                onClick={go.clients}
+                onClick={go.intakes}
               />
             </div>
 

@@ -445,6 +445,25 @@ export async function revokeIntake(id: string): Promise<void> {
   if (error) throw new Error(describeDbError(error));
 }
 
+/**
+ * Closing the identity-number warning.
+ *
+ * The flag was written once, when the answers came in, and nothing could ever
+ * clear it: a red notice telling the firm to check a document, left standing
+ * on the screen after the document had been checked -- and on questionnaires
+ * already cancelled. Checking it is a human act, so closing it is a button.
+ *
+ * The number itself goes. What was reported is in the answers, which are kept;
+ * keeping it here too would only put it back on screen tomorrow.
+ */
+export async function clearIdMismatch(id: string): Promise<void> {
+  const { error } = await supabase
+    .from("client_intakes")
+    .update({ id_mismatch: null })
+    .eq("id", id);
+  if (error) throw new Error(describeDbError(error));
+}
+
 export type IntakeOverview = ClientIntake & {
   client: { id: string; name: string } | null;
   /** What the check run before opening the client found, when one was run. */

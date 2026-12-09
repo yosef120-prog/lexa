@@ -340,14 +340,16 @@ export function IntakeBuilder() {
                   setAdding(true);
                   setEditingId(null);
                 }}
-                className="text-sm font-semibold text-brand underline underline-offset-2"
+                className="flex min-h-11 items-center text-sm font-semibold text-brand
+                           underline underline-offset-2"
               >
                 הוסף שאלה
               </button>
               <button
                 type="button"
                 onClick={() => setEditingForm(true)}
-                className="text-sm text-ink-soft underline underline-offset-2 hover:text-ink"
+                className="flex min-h-11 items-center text-sm text-ink-soft underline
+                           underline-offset-2 hover:text-ink"
               >
                 ערוך שם והקדמה
               </button>
@@ -581,6 +583,7 @@ function QuestionRow({
             never matches and the question is never shown again. */}
         <Move
           up
+          onError={setRemoveError}
           disabled={moveQuestion(all, q.id, -1) === null}
           onMove={async () => {
             const next = moveQuestion(all, q.id, -1);
@@ -589,6 +592,7 @@ function QuestionRow({
           }}
         />
         <Move
+          onError={setRemoveError}
           disabled={moveQuestion(all, q.id, 1) === null}
           onMove={async () => {
             const next = moveQuestion(all, q.id, 1);
@@ -606,7 +610,8 @@ function QuestionRow({
             type="button"
             onClick={onAddChild}
             title="הוסף שאלה שתוצג רק לפי התשובה כאן"
-            className="rounded px-2 py-1 text-xs font-semibold text-brand hover:bg-brand/10"
+            className="flex min-h-11 items-center rounded px-2 text-xs font-semibold
+                       text-brand hover:bg-brand/10"
           >
             + מותנית
           </button>
@@ -614,7 +619,8 @@ function QuestionRow({
         <button
           type="button"
           onClick={onEdit}
-          className="rounded px-2 py-1 text-xs font-semibold text-brand hover:bg-brand/10"
+          className="flex min-h-11 items-center rounded px-2 text-xs font-semibold
+                     text-brand hover:bg-brand/10"
         >
           ערוך
         </button>
@@ -635,7 +641,8 @@ function QuestionRow({
               setRemoveError(e instanceof Error ? e.message : String(e));
             }
           }}
-          className="rounded px-2 py-1 text-xs font-semibold text-danger hover:bg-danger/10"
+          className="flex min-h-11 items-center rounded px-2 text-xs font-semibold
+                     text-danger hover:bg-danger/10"
         >
           הסר
         </button>
@@ -645,15 +652,30 @@ function QuestionRow({
   );
 }
 
-/** Up and down as buttons, not a drag: a drag is unusable on a phone. */
+/**
+ * Up and down as buttons, not a drag: a drag is unusable on a phone.
+ *
+ * Measured at 19 by 28 pixels before this, which is under every published
+ * minimum and sits between two arrows that do opposite things — the one place
+ * in the app where a mis-tap silently reorders a questionnaire. Forty-four
+ * square is the figure Apple gives for a finger, and the arrow inside stays
+ * the size it was.
+ *
+ * It also used to fail in silence: try/finally with nothing catching, so a
+ * refused move cleared the spinner and said nothing at all.
+ */
 function Move({
   up = false,
   disabled,
   onMove,
+  onError,
 }: {
   up?: boolean;
   disabled: boolean;
   onMove: () => Promise<void>;
+  /** Reported up to the row, which has a line for it. A tooltip is no use on
+   *  a phone, and a phone is where these buttons are pressed. */
+  onError: (message: string | null) => void;
 }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -663,14 +685,17 @@ function Move({
       disabled={disabled || busy}
       onClick={async () => {
         setBusy(true);
+        onError(null);
         try {
           await onMove();
+        } catch (e) {
+          onError(e instanceof Error ? e.message : String(e));
         } finally {
           setBusy(false);
         }
       }}
-      className="rounded px-1.5 py-1 text-sm font-semibold text-ink-soft
-                 hover:bg-rule/50 disabled:opacity-25"
+      className="flex h-11 w-11 items-center justify-center rounded text-sm font-semibold
+                 text-ink-soft hover:bg-rule/50 disabled:opacity-25"
     >
       {up ? "↑" : "↓"}
     </button>

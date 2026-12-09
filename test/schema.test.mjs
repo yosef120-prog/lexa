@@ -3202,6 +3202,56 @@ check(
   "revoked",
 );
 
+// The state that matters most of the three: the form came back, the documents
+// have not, and the storage policy accepts an upload in exactly this state. A
+// client deleted half way through could still have been filling the bucket.
+const halfWay = await asUser(UID_A, async () => {
+  const id = (await db.query(`
+    insert into public.clients (org_id, name, kind, phone)
+    values ('${orgA}', 'חצי בדרך', 'individual', '0507776666') returning id
+  `)).rows[0].id;
+  await db.query(`
+    insert into public.client_intakes (org_id, client_id, form_id, status)
+    values ('${orgA}', '${id}', '${leadForm}', 'partial')
+  `);
+  await db.query(`select public.soft_delete_client('${id}')`);
+  return id;
+});
+check(
+  "a questionnaire waiting for documents is closed too",
+  (await db.query(`
+    select status from public.client_intakes where client_id = '${halfWay}'
+  `)).rows[0].status,
+  "revoked",
+);
+
+// Closing the identity-number notice. It was written once and nothing could
+// ever clear it, so the red line stayed after the document had been checked.
+check(
+  "a member can close the identity-number notice",
+  await asUser(UID_A, async () => {
+    await db.query(`
+      update public.client_intakes set id_mismatch = null where token = '${clashToken}'
+    `);
+    return (await db.query(`
+      select id_mismatch from public.client_intakes where token = '${clashToken}'
+    `)).rows[0].id_mismatch;
+  }),
+  null,
+);
+check(
+  "another firm cannot touch it",
+  await asUser(UID_B, async () => {
+    await db.query(`
+      update public.client_intakes set id_mismatch = 'נגעתי' where token = '${doneLink}'
+    `);
+    return (await db.query(`
+      select count(*)::int as n from public.client_intakes where id_mismatch = 'נגעתי'
+    `)).rows[0].n;
+  }),
+  0,
+);
+
 console.log(`\n${checks - failures}/${checks} checks passed\n`);
 
 await db.close();

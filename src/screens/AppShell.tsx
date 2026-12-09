@@ -344,7 +344,7 @@ export function AppShell() {
             <div className="min-w-0 flex-1">
               <SearchBox
                 onOpenMatter={openMatterFrom}
-                onOpenClients={() => go("clients")}
+                onOpenClient={openClientFrom}
               />
             </div>
             {/* Who you are signed in as. It tells you what you already know,
@@ -406,6 +406,7 @@ export function AppShell() {
                 tasks: () => go("tasks"),
                 diary: () => go("diary"),
                 clients: () => go("clients"),
+                intakes: () => go("intakes"),
                 client: openClientFrom,
               }}
             />

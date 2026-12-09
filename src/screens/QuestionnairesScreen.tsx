@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import {
+  clearIdMismatch,
   CLIENT_FIELD_LABEL,
   INTAKE_STATUS_LABEL,
   intakeLink,
@@ -276,15 +277,29 @@ function Row({
             בשאלון נמסר <span className="font-semibold" dir="ltr">{intake.id_mismatch}</span>. הכרטיס
             לא שונה. בדוק מול המסמכים לפני שמסתמכים על מה שהגיע.
           </p>
-          {intake.client && (
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            {intake.client && (
+              <button
+                type="button"
+                onClick={() => onOpenClient(intake.client!.id)}
+                className="flex min-h-11 items-center font-semibold underline underline-offset-2"
+              >
+                פתח את כרטיס הלקוח
+              </button>
+            )}
+            {/* The notice asks the firm to look at a document. Once somebody
+                has, there was no way to say so and it stayed on the screen —
+                including on questionnaires long since cancelled. */}
             <button
               type="button"
-              onClick={() => onOpenClient(intake.client!.id)}
-              className="mt-1 font-semibold underline underline-offset-2"
+              onClick={() => act(() => clearIdMismatch(intake.id))}
+              disabled={busy}
+              className="flex min-h-11 items-center font-semibold underline
+                         underline-offset-2 disabled:opacity-50"
             >
-              פתח את כרטיס הלקוח
+              בדקתי — הסר את ההערה
             </button>
-          )}
+          </div>
         </div>
       )}
 

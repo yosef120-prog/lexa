@@ -93,7 +93,12 @@ export function ClientScreen({
             liveIntakeCount={
               intakes.filter(
                 (i) =>
-                  (i.status === "sent" || i.status === "opened") &&
+                  // The same three the database closes. 'partial' belongs here:
+                  // the form came back and the documents have not, and that
+                  // link still accepts an upload.
+                  (i.status === "sent" ||
+                    i.status === "opened" ||
+                    i.status === "partial") &&
                   new Date(i.expires_at).getTime() > Date.now(),
               ).length
             }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   answerText,
+  clearIdMismatch,
   INTAKE_STATUS_LABEL,
   intakeLink,
   listAnswers,
@@ -352,6 +353,19 @@ function IntakeRow({
     if (next && questions === null) await load();
   }
 
+  async function settleMismatch() {
+    setBusy(true);
+    setError(null);
+    try {
+      await clearIdMismatch(intake.id);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function revoke() {
     setBusy(true);
     setError(null);
@@ -425,6 +439,15 @@ function IntakeRow({
             נמסר <span className="font-semibold" dir="ltr">{intake.id_mismatch}</span>. הכרטיס לא
             שונה — בדוק מול תעודת הזהות ותקן את מה שצריך.
           </p>
+          <button
+            type="button"
+            onClick={settleMismatch}
+            disabled={busy}
+            className="mt-1.5 flex min-h-11 items-center font-semibold underline
+                       underline-offset-2 disabled:opacity-50"
+          >
+            בדקתי — הסר את ההערה
+          </button>
         </div>
       )}
 

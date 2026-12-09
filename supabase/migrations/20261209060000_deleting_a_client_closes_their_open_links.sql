@@ -13,6 +13,11 @@
 --
 -- A questionnaire already submitted is left alone: those answers are a record
 -- of what happened, and "revoked" would say something untrue about them.
+--
+-- 'partial' is in the list and matters most of the three. It is the state after
+-- the form came back with documents still owed, and the storage policy accepts
+-- an upload in exactly 'sent', 'opened' and 'partial' -- so a client deleted
+-- half way through could still have been putting files into the firm's bucket.
 
 create or replace function public.close_intakes_of_deleted_client()
 returns trigger
@@ -26,7 +31,7 @@ begin
       revoked_at = now()
   where client_id = new.id
     and revoked_at is null
-    and status in ('sent', 'opened');
+    and status in ('sent', 'opened', 'partial');
   return new;
 end;
 $$;
@@ -45,7 +50,7 @@ update public.client_intakes i
 set status     = 'revoked',
     revoked_at = now()
 where i.revoked_at is null
-  and i.status in ('sent', 'opened')
+  and i.status in ('sent', 'opened', 'partial')
   and exists (
     select 1 from public.clients c
     where c.id = i.client_id and c.deleted_at is not null

@@ -3,10 +3,10 @@ import { KIND_LABEL, searchFirm, type SearchHit } from "@/lib/search";
 
 export function SearchBox({
   onOpenMatter,
-  onOpenClients,
+  onOpenClient,
 }: {
   onOpenMatter: (id: string) => void;
-  onOpenClients: () => void;
+  onOpenClient: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -53,8 +53,11 @@ export function SearchBox({
   function choose(hit: SearchHit) {
     setOpen(false);
     setQuery("");
+    // Where the thing found actually is. A client used to drop you on the
+    // whole clients table, which meant finding by hand the name you had just
+    // typed. Search answers "open this", so it opens this.
     if (hit.matter_id) onOpenMatter(hit.matter_id);
-    else onOpenClients();
+    else if (hit.kind === "client") onOpenClient(hit.id);
   }
 
   return (
