@@ -90,6 +90,13 @@ export function ClientScreen({
           <ClientForm
             client={client}
             matterCount={matters.length}
+            liveIntakeCount={
+              intakes.filter(
+                (i) =>
+                  (i.status === "sent" || i.status === "opened") &&
+                  new Date(i.expires_at).getTime() > Date.now(),
+              ).length
+            }
             onSaved={async () => {
               setEditing(false);
               await reload();
@@ -200,12 +207,14 @@ export function ClientScreen({
 function ClientForm({
   client,
   matterCount,
+  liveIntakeCount,
   onSaved,
   onDeleted,
   onCancel,
 }: {
   client: Client;
   matterCount: number;
+  liveIntakeCount: number;
   onSaved: () => Promise<void>;
   onDeleted: () => void;
   onCancel: () => void;
@@ -289,11 +298,20 @@ function ClientForm({
         <DeleteButton
           label="מחק לקוח"
           what={client.name}
-          consequence={
+          // Said here because it is the one part of this that reaches outside
+          // the firm: a link in somebody's hand stops working.
+          consequence={[
             matterCount > 0
               ? `הלקוח יירד מהרשימה. ${matterCount} התיקים שלו, המסמכים והחיובים נשארים כפי שהם.`
-              : "הלקוח יירד מהרשימה. המסמכים והרישומים שלו נשארים כפי שהם."
-          }
+              : "הלקוח יירד מהרשימה. המסמכים והרישומים שלו נשארים כפי שהם.",
+            liveIntakeCount === 1
+              ? "שאלון אחד שנשלח לו ועוד לא חזר יבוטל, והקישור שבידיו יפסיק לעבוד."
+              : liveIntakeCount > 1
+                ? `${liveIntakeCount} שאלונים שנשלחו לו ועוד לא חזרו יבוטלו, והקישורים שבידיו יפסיקו לעבוד.`
+                : null,
+          ]
+            .filter(Boolean)
+            .join(" ")}
           onDelete={async () => {
             await softDeleteClient(client.id);
             onDeleted();

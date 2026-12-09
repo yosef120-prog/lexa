@@ -243,11 +243,19 @@ function ConnectForm({
         <li>העתק לכאן את מזהה המופע ואת הטוקן.</li>
       </ol>
 
+      {/* Chrome reads a text field above a password field as a username and
+          fills the pair from the saved login for this site. It filled these
+          two with the lawyer's own email and password — and "חבר" stayed
+          enabled, so one click would have stored a personal password as the
+          firm's WhatsApp token, write-only, with nothing on screen to say so.
+          A password field ignores autocomplete="off"; "new-password" is the
+          value it honours. */}
       <Field
         label="מזהה מופע (idInstance)"
         value={instanceId}
         onChange={(e) => setInstanceId(e.target.value)}
         dir="ltr"
+        autoComplete="off"
         required
       />
       <Field
@@ -256,6 +264,7 @@ function ConnectForm({
         value={apiToken}
         onChange={(e) => setApiToken(e.target.value)}
         dir="ltr"
+        autoComplete="new-password"
         required
         hint={
           existing
@@ -268,6 +277,7 @@ function ConnectForm({
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
         dir="ltr"
+        autoComplete="off"
         placeholder="052-1234567"
         hint="לתצוגה בלבד, כדי לדעת איזה חשבון מחובר."
       />

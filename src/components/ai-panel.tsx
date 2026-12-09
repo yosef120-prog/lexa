@@ -187,12 +187,14 @@ function ConnectForm({
         <li>החיוב הוא ישירות מולם, לפי שימוש. אין כאן מנוי.</li>
       </ol>
 
+      {/* Not the password for anything, so the browser must not offer one. */}
       <Field
         label="מפתח API"
         type="password"
         value={apiKey}
         onChange={(e) => setApiKey(e.target.value)}
         dir="ltr"
+        autoComplete="new-password"
         required
         hint={
           existing

@@ -101,14 +101,29 @@ export async function loadSnapshot(): Promise<Snapshot> {
  * not a firm that appears to have earned nothing.
  */
 async function loadMoney(): Promise<Snapshot["money"]> {
+  // Both figures skip deleted matters. Hours and demands are kept when a matter
+  // goes -- they are the record of work done and money asked for -- but a
+  // number on this screen has to be one the firm can act on, and there is no
+  // way to bill hours on a matter nobody can open. Counting them left a sum
+  // standing that nothing the firm did could bring down.
+  //
+  // The condition is written out rather than left to the matter's read policy:
+  // one explicit filter, and the figure does not depend on how embedding and
+  // row level security happen to combine. !inner is what allows a filter on the
+  // joined table at all.
   const [entries, invoices] = await Promise.all([
     supabase
       .from("time_entries")
-      .select("minutes, rate, billable, invoice_id")
+      .select("minutes, rate, billable, invoice_id, matter:matters!inner(deleted_at)")
+      .is("matter.deleted_at", null)
       .is("invoice_id", null)
       .eq("billable", true)
       .not("rate", "is", null),
-    supabase.from("invoices").select("total").eq("status", "issued"),
+    supabase
+      .from("invoices")
+      .select("total, matter:matters!inner(deleted_at)")
+      .is("matter.deleted_at", null)
+      .eq("status", "issued"),
   ]);
 
   if (entries.error || invoices.error) return null;

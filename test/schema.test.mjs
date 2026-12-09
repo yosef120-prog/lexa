@@ -3120,6 +3120,88 @@ await asUser(UID_A, async () => {
 check("an intake cannot point at another firm's client", leadForeignClient, "refused");
 
 
+
+console.log("\nschema · deleting a client closes the link in their hand\n");
+
+// The hole: soft_delete_client marked the client and stopped. The link already
+// sent kept working, and the answers landed on a card nobody could open.
+const leaving = await asUser(UID_A, async () =>
+  (await db.query(`
+    insert into public.clients (org_id, name, kind, phone)
+    values ('${orgA}', 'עומר שתיכף נמחק', 'individual', '0509998888') returning id
+  `)).rows[0].id,
+);
+
+const liveLink = await asUser(UID_A, async () =>
+  (await db.query(`
+    insert into public.client_intakes (org_id, client_id, form_id)
+    values ('${orgA}', '${leaving}', '${leadForm}') returning token
+  `)).rows[0].token,
+);
+
+// And one that already came back. Those answers are a record of what happened,
+// and cancelling them would say something untrue about them.
+const doneLink = await asUser(UID_A, async () =>
+  (await db.query(`
+    insert into public.client_intakes (org_id, client_id, form_id)
+    values ('${orgA}', '${leaving}', '${leadForm}') returning token
+  `)).rows[0].token,
+);
+await leadAnswer(doneLink, { name: "עומר שתיכף נמחק", phone: "0509998888", id: "123456782" });
+
+check(
+  "the link works while the client is there",
+  await asAnon(async () =>
+    (await db.query(`select valid from public.open_intake('${liveLink}')`)).rows[0].valid,
+  ),
+  true,
+);
+
+await asUser(UID_A, async () => {
+  await db.query(`select public.soft_delete_client('${leaving}')`);
+});
+
+check(
+  "deleting the client cancels the questionnaire still out",
+  (await db.query(`select status from public.client_intakes where token = '${liveLink}'`)).rows[0].status,
+  "revoked",
+);
+check(
+  "and the link in their hand stops opening",
+  await asAnon(async () =>
+    (await db.query(`select reason from public.open_intake('${liveLink}')`)).rows[0].reason,
+  ),
+  "REVOKED",
+);
+
+let afterDelete = "";
+await asAnon(async () => {
+  try {
+    await db.query(`select public.submit_intake('${liveLink}', '[]'::jsonb)`);
+    afterDelete = "accepted";
+  } catch (e) {
+    afterDelete = e.message.includes("REVOKED") ? "refused" : e.message;
+  }
+});
+check("nor accepting answers", afterDelete, "refused");
+
+check(
+  "a questionnaire that already came back is left as it was",
+  (await db.query(`select status from public.client_intakes where token = '${doneLink}'`)).rows[0].status,
+  "submitted",
+);
+
+// Restoring the client does not un-cancel anything, and should not: the firm
+// sends a fresh link, which is the only one it knows the client still has.
+await asUser(UID_A, async () => {
+  await db.query(`select public.restore_client('${leaving}')`);
+});
+check(
+  "bringing the client back does not revive the old link",
+  (await db.query(`select status from public.client_intakes where token = '${liveLink}'`)).rows[0].status,
+  "revoked",
+);
+
 console.log(`\n${checks - failures}/${checks} checks passed\n`);
 
 await db.close();
