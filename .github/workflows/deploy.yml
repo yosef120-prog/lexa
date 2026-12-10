@@ -87,8 +87,11 @@ jobs:
             exit 1
           fi
 
-          # The yes answers the confirmation, which has no terminal here.
-          yes | supabase db push --db-url "$DB_URL" --include-all
+          # --yes, and not a pipe into the prompt. The CLI checks whether
+          # stdout is a terminal before it asks anything, finds it is not, and
+          # refuses outright: the answer never gets read, and `yes` dies of a
+          # broken pipe. The flag is the only thing it accepts here.
+          supabase db push --db-url "$DB_URL" --include-all --yes
 
       # Vite silently builds a site with undefined configuration, and the
       # result is a white screen that says nothing. Better to stop here and say
