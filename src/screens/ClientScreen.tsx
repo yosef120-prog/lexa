@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { listClients, softDeleteClient, updateClient, type Client } from "@/lib/clients";
 import { listMatters, STATUS_LABEL, type Matter } from "@/lib/matters";
+import { toWhatsAppNumber, whatsAppLink } from "@/lib/whatsapp";
 import { listClientDocuments, type DocumentGroup } from "@/lib/documents";
 import { listClientIntakes, type ClientIntake } from "@/lib/intake";
 import { listClientMilestones, type ClientMilestone } from "@/lib/payments";
@@ -132,7 +133,14 @@ export function ClientScreen({
           </div>
           <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
             <Fact label={client.kind === "company" ? "ח.פ." : "ת.ז."} value={client.national_id} ltr />
-            <Fact label="טלפון" value={client.phone} ltr />
+            <Fact label="טלפון" value={client.phone} ltr>
+              {/* The number was already on the card and reading it out
+                  loud into a phone is how it got used. The link opens
+                  WhatsApp on whatever device this is, with the right
+                  contact already chosen -- nothing is sent, and nothing
+                  here needs a connection or a server. */}
+              <WhatsAppTo phone={client.phone} />
+            </Fact>
             <Fact label="אימייל" value={client.email} ltr />
           </dl>
         </Card>
@@ -301,8 +309,11 @@ function ClientForm({
 
       <div className="border-t border-rule pt-4">
         <DeleteButton
-          label="מחק לקוח"
+          label="העבר לארכיון"
           what={client.name}
+          question={`להעביר את ${client.name} לארכיון?`}
+          confirmLabel="העבר לארכיון"
+          busyLabel="מעביר..."
           // Said here because it is the one part of this that reaches outside
           // the firm: a link in somebody's hand stops working.
           consequence={[
@@ -316,7 +327,7 @@ function ClientForm({
                 : null,
             // Where the undo is. Without this line the only honest reading of
             // the button was that there is none.
-            "אם זו טעות, בעל המשרד או עורך דין יכולים להחזיר אותו מהרשימה ״לקוחות שנמחקו״ בתחתית מסך הלקוחות.",
+            "זו לא מחיקה: הכרטיס עובר לארכיון, ובעל המשרד או עורך דין יכולים להחזיר אותו משם בכל רגע. הארכיון נמצא בתחתית מסך הלקוחות.",
           ]
             .filter(Boolean)
             .join(" ")}
@@ -330,13 +341,49 @@ function ClientForm({
   );
 }
 
-function Fact({ label, value, ltr }: { label: string; value?: string | null; ltr?: boolean }) {
+function Fact({
+  label,
+  value,
+  ltr,
+  children,
+}: {
+  label: string;
+  value?: string | null;
+  ltr?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex items-baseline gap-1.5">
       <dt className="text-muted">{label}:</dt>
       <dd className={value ? "font-semibold" : "text-muted"} dir={ltr && value ? "ltr" : undefined}>
         {value || "טרם הוזן"}
       </dd>
+      {value && children}
     </div>
+  );
+}
+
+/**
+ * Opens WhatsApp at this client, with nothing written.
+ *
+ * Deliberately empty: the questionnaire link has its own button that
+ * writes its own message, and a greeting composed by the software is the
+ * kind of thing a lawyer deletes before sending anyway.
+ *
+ * Shown only when the number is one WhatsApp can be given. A link built
+ * from a number nobody could parse opens a chat with a stranger.
+ */
+function WhatsAppTo({ phone }: { phone: string | null }) {
+  const number = toWhatsAppNumber(phone);
+  if (!number) return null;
+  return (
+    <a
+      href={whatsAppLink(number, "")}
+      target="_blank"
+      rel="noreferrer"
+      className="rounded px-1.5 py-0.5 text-xs font-semibold text-brand hover:bg-brand/10"
+    >
+      וואטסאפ
+    </a>
   );
 }

@@ -115,7 +115,7 @@ const DELETE_TROUBLE: Record<string, string> = {
   // something to lose by accident. Until this line existed the refusal reached
   // the screen as an untranslated database error, so a correct decision looked
   // like a broken button.
-  HAS_OPEN_MATTERS: "ללקוח יש תיק פתוח. סגור או מחק את התיק, ואז אפשר למחוק אותו.",
+  HAS_OPEN_MATTERS: "ללקוח יש תיק פתוח. סגור את התיק, ואז אפשר להעביר אותו לארכיון.",
   NO_ORG: "אינך משויך למשרד. התחבר מחדש ונסה שוב.",
 };
 
@@ -144,6 +144,14 @@ export type DeletedClient = {
   matter_count: number;
   /** Somebody live already holds this identity number. */
   number_taken: boolean;
+  /**
+   * Null when the card can be removed for good; otherwise why not.
+   *
+   * Undefined, not null, when the database has not been updated yet -- the
+   * screen then simply does not offer the permanent delete, rather than
+   * offering one that fails.
+   */
+  purge_blocker?: string | null;
 };
 
 /**
@@ -164,6 +172,62 @@ export async function listDeletedClients(): Promise<DeletedClient[]> {
     return [];
   }
   return (data ?? []) as DeletedClient[];
+}
+
+/**
+ * What stands between an archived client and being gone.
+ *
+ * Said in the reader's terms, and said before the click. The database raises
+ * these names because the foreign keys would otherwise raise a constraint
+ * error in English, which tells a lawyer nothing about what to do next.
+ */
+export const PURGE_BLOCKER: Record<string, string> = {
+  INVOICE_EXISTS:
+    "ללקוח יצאו חשבונות. חשבונית היא רישום כספי של המשרד, והיא לא נמחקת עם הכרטיס — הלקוח יישאר בארכיון.",
+  MATTER_EXISTS:
+    "ללקוח יש תיקים, גם אם הם סגורים או בארכיון. תיק הוא הרישום של העבודה שנעשתה — הלקוח יישאר בארכיון.",
+  NOT_IN_ARCHIVE: "אפשר למחוק סופית רק לקוח שכבר נמצא בארכיון.",
+  FORBIDDEN: "רק בעל המשרד יכול למחוק לקוח סופית.",
+};
+
+/**
+ * Removing an archived client for good.
+ *
+ * The files go first and the row second, in that order on purpose. A
+ * questionnaire upload is often a photograph of an identity card; if the row
+ * went first its path would be gone and the file would sit in the bucket with
+ * nothing pointing at it, which is the one outcome "deleted for good" must not
+ * mean. If the storage step fails the client is still here and can be tried
+ * again -- the reverse is not recoverable.
+ */
+export async function purgeClient(id: string): Promise<void> {
+  const { data: files, error: filesError } = await supabase.rpc("client_files_for_purge", {
+    p_client_id: id,
+  });
+  if (filesError) throw new Error(describeDbError(filesError));
+
+  const byBucket = new Map<string, string[]>();
+  for (const f of (files ?? []) as { bucket: string; storage_path: string }[]) {
+    if (!f.bucket || !f.storage_path) continue;
+    const paths = byBucket.get(f.bucket) ?? [];
+    paths.push(f.storage_path);
+    byBucket.set(f.bucket, paths);
+  }
+
+  for (const [bucket, paths] of byBucket) {
+    const { error } = await supabase.storage.from(bucket).remove(paths);
+    if (error) {
+      throw new Error(
+        `לא הצלחתי למחוק את הקבצים של הלקוח, ולכן לא מחקתי כלום. ${error.message}`,
+      );
+    }
+  }
+
+  const { error } = await supabase.rpc("purge_client", { p_client_id: id });
+  if (error) {
+    const named = Object.keys(PURGE_BLOCKER).find((k) => error.message.includes(k));
+    throw new Error(named ? PURGE_BLOCKER[named] : describeDbError(error));
+  }
 }
 
 /** The way back. In the database since the deletes were written, and until

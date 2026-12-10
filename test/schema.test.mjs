@@ -3436,6 +3436,170 @@ check(
   0,
 );
 
+console.log("\nschema · a client can leave the archive for good");
+
+// A card opened by mistake: no matter, no invoice, nothing billed.
+const mistake = await asUser(UID_A, async () => {
+  const id = (await db.query(`
+    insert into public.clients (org_id, name, kind)
+    values ('${orgA}', 'נפתח בטעות', 'individual') returning id
+  `)).rows[0].id;
+  await db.query(`select public.soft_delete_client('${id}')`);
+  return id;
+});
+
+check(
+  "the archive says nothing blocks it",
+  await asUser(UID_A, async () =>
+    (await db.query(`
+      select purge_blocker from public.list_deleted_clients() where id = '${mistake}'
+    `)).rows[0].purge_blocker,
+  ),
+  null,
+);
+
+// Archive first is the rule, and it is the database that holds it: a live
+// client is never one call away from being gone.
+const live = await asUser(UID_A, async () =>
+  (await db.query(`
+    insert into public.clients (org_id, name, kind)
+    values ('${orgA}', 'חי וקיים', 'individual') returning id
+  `)).rows[0].id,
+);
+
+check(
+  "a client who is not in the archive is refused",
+  await asUser(UID_A, async () => {
+    try {
+      await db.query(`select public.purge_client('${live}')`);
+      return "went through";
+    } catch (e) {
+      return e.message.includes("NOT_IN_ARCHIVE") ? "NOT_IN_ARCHIVE" : e.message;
+    }
+  }),
+  "NOT_IN_ARCHIVE",
+);
+
+check(
+  "an intern cannot remove one for good",
+  await asUser(UID_DIARY_INTERN, async () => {
+    try {
+      await db.query(`select public.purge_client('${mistake}')`);
+      return "went through";
+    } catch (e) {
+      return e.message.includes("FORBIDDEN") ? "FORBIDDEN" : e.message;
+    }
+  }),
+  "FORBIDDEN",
+);
+
+check(
+  "another firm cannot remove ours",
+  await asUser(UID_B, async () => {
+    try {
+      await db.query(`select public.purge_client('${mistake}')`);
+      return "went through";
+    } catch (e) {
+      return e.message.includes("FORBIDDEN") || e.message.includes("NOT_IN_ARCHIVE")
+        ? "refused"
+        : e.message;
+    }
+  }),
+  "refused",
+);
+
+// An archived matter still counts. deleted_at hides a row from the firm; the
+// foreign key does not care what is hidden, and neither does the record of
+// work done.
+const hadMatter = await asUser(UID_A, async () => {
+  const id = (await db.query(`
+    insert into public.clients (org_id, name, kind)
+    values ('${orgA}', 'היה לו תיק', 'individual') returning id
+  `)).rows[0].id;
+  await db.query(`
+    insert into public.matters (org_id, client_id, name, status, closed_at, deleted_at)
+    values ('${orgA}', '${id}', 'תיק שנסגר ונמחק', 'closed', now(), now())
+  `);
+  await db.query(`select public.soft_delete_client('${id}')`);
+  return id;
+});
+
+check(
+  "a client with an archived matter is refused",
+  await asUser(UID_A, async () => {
+    try {
+      await db.query(`select public.purge_client('${hadMatter}')`);
+      return "went through";
+    } catch (e) {
+      return e.message.includes("MATTER_EXISTS") ? "MATTER_EXISTS" : e.message;
+    }
+  }),
+  "MATTER_EXISTS",
+);
+
+check(
+  "and the archive gives that as the reason",
+  await asUser(UID_A, async () =>
+    (await db.query(`
+      select purge_blocker from public.list_deleted_clients() where id = '${hadMatter}'
+    `)).rows[0].purge_blocker,
+  ),
+  "MATTER_EXISTS",
+);
+
+// A cancelled invoice is still a numbered record the firm issued.
+const hadInvoice = await asUser(UID_A, async () => {
+  const id = (await db.query(`
+    insert into public.clients (org_id, name, kind)
+    values ('${orgA}', 'יצאה לו חשבונית', 'individual') returning id
+  `)).rows[0].id;
+  await db.query(`select public.soft_delete_client('${id}')`);
+  return id;
+});
+
+// Written outside the session on purpose: members may read and update
+// invoices but never insert one by hand, and how an invoice comes to exist is
+// another test's subject. What matters here is that one exists at all.
+await db.query(`
+  insert into public.invoices (org_id, client_id, status)
+  values ('${orgA}', '${hadInvoice}', 'cancelled')
+`);
+
+check(
+  "a client with a cancelled invoice is refused",
+  await asUser(UID_A, async () => {
+    try {
+      await db.query(`select public.purge_client('${hadInvoice}')`);
+      return "went through";
+    } catch (e) {
+      return e.message.includes("INVOICE_EXISTS") ? "INVOICE_EXISTS" : e.message;
+    }
+  }),
+  "INVOICE_EXISTS",
+);
+
+// And the one that should work.
+check(
+  "the card opened by mistake is gone",
+  await asUser(UID_A, async () => {
+    await db.query(`select public.purge_client('${mistake}')`);
+    return (await db.query(`
+      select count(*)::int as n from public.clients where id = '${mistake}'
+    `)).rows[0].n;
+  }),
+  0,
+);
+
+check(
+  "and it has left the archive too",
+  await asUser(UID_A, async () =>
+    (await db.query(`
+      select count(*)::int as n from public.list_deleted_clients() where id = '${mistake}'
+    `)).rows[0].n,
+  ),
+  0,
+);
+
 console.log(`\n${checks - failures}/${checks} checks passed\n`);
 
 await db.close();

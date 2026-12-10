@@ -24,6 +24,10 @@ export function DeleteButton({
   consequence,
   onDelete,
   small = false,
+  question,
+  confirmLabel,
+  busyLabel,
+  typeToConfirm,
 }: {
   /** The word on the resting button. */
   label: string;
@@ -33,10 +37,27 @@ export function DeleteButton({
   consequence: string;
   onDelete: () => Promise<void>;
   small?: boolean;
+  /** Replaces the default question. For deletions the default word misstates. */
+  question?: string;
+  /** The word on the button that does it. */
+  confirmLabel?: string;
+  /** The word while it runs. */
+  busyLabel?: string;
+  /**
+   * When set, the reader must type this before the button does anything.
+   *
+   * Reserved for what cannot be undone. A confirmation that is one click away
+   * from the resting button is a confirmation people learn to click through,
+   * and the whole point of this one is that there is no list to restore from
+   * afterwards.
+   */
+  typeToConfirm?: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const locked = typeToConfirm !== undefined && typed.trim() !== typeToConfirm.trim();
 
   async function go() {
     setBusy(true);
@@ -69,21 +90,35 @@ export function DeleteButton({
 
   return (
     <div className="flex flex-col gap-2 rounded-md bg-danger/10 p-3">
-      <p className="text-sm font-semibold text-danger">למחוק את {what}?</p>
+      <p className="text-sm font-semibold text-danger">{question ?? `למחוק את ${what}?`}</p>
       <p className="text-xs text-ink-soft">{consequence}</p>
+      {typeToConfirm !== undefined && (
+        <label className="flex flex-col gap-1 text-xs text-ink-soft">
+          כדי לאשר, הקלד כאן את השם המלא: <strong>{typeToConfirm}</strong>
+          <input
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoComplete="off"
+            className="rounded-md border border-danger/40 bg-surface px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
+      )}
       {error && <ErrorNote>{error}</ErrorNote>}
       <div className="flex gap-2">
         <button
           type="button"
           onClick={go}
-          disabled={busy}
+          disabled={busy || locked}
           className="rounded-md bg-danger px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {busy ? "מוחק..." : "מחק"}
+          {busy ? (busyLabel ?? "מוחק...") : (confirmLabel ?? "מחק")}
         </button>
         <button
           type="button"
-          onClick={() => setConfirming(false)}
+          onClick={() => {
+            setConfirming(false);
+            setTyped("");
+          }}
           disabled={busy}
           className="rounded-md px-3 py-1.5 text-sm font-semibold text-ink-soft hover:bg-rule/50"
         >

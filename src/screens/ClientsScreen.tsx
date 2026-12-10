@@ -4,6 +4,8 @@ import {
   createClient,
   listClients,
   listDeletedClients,
+  purgeClient,
+  PURGE_BLOCKER,
   restoreClient,
   runConflictCheck,
   type Client,
@@ -11,6 +13,7 @@ import {
   type DeletedClient,
 } from "@/lib/clients";
 import { count } from "@/lib/hebrew";
+import { DeleteButton } from "@/components/delete-button";
 import { NationalIdField } from "@/components/national-id-field";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 
@@ -141,15 +144,19 @@ function DeletedClients({
         className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted"
       >
         <span aria-hidden>{open ? "▾" : "◂"}</span>
-        {count(clients.length, "לקוח אחד שנמחק", "לקוחות שנמחקו")}
+        {count(clients.length, "לקוח אחד בארכיון", "לקוחות בארכיון")}
       </button>
 
       {open && (
         <Card className="mt-2 flex flex-col gap-3">
           <p className="text-xs text-muted">
-            מחיקה לא מוחקת באמת: התיקים, החשבונות והרישומים נשארים. החזרה כאן
-            מחזירה את הכרטיס לרשימה. שאלונים שבוטלו עם המחיקה לא חוזרים לפעול —
-            צריך לשלוח חדש.
+            כאן יושבים לקוחות שהורדת מהרשימה. התיקים, החשבונות והרישומים שלהם
+            נשארים כפי שהם, והחזרה כאן מחזירה את הכרטיס לרשימה. שאלונים שבוטלו
+            לא חוזרים לפעול — צריך לשלוח חדש.
+          </p>
+          <p className="text-xs text-muted">
+            לקוח שאין לו אף תיק ואף חשבונית אפשר גם למחוק סופית. מחיקה סופית
+            מוחקת את הכרטיס, את השאלונים ואת הקבצים שלו — ואין ממנה דרך חזרה.
           </p>
 
           {error && <ErrorNote>{error}</ErrorNote>}
@@ -163,7 +170,7 @@ function DeletedClients({
                 <div className="flex flex-col">
                   <span className="text-sm font-semibold">{c.name}</span>
                   <span className="text-xs text-ink-soft">
-                    נמחק ב־{new Date(c.deleted_at).toLocaleDateString("he-IL")}
+                    לארכיון ב־{new Date(c.deleted_at).toLocaleDateString("he-IL")}
                     {c.national_id && ` · ${c.national_id}`}
                     {/* Closed, necessarily: the delete refuses while a matter
                         is still open. */}
@@ -173,6 +180,13 @@ function DeletedClients({
                   {/* Said before the click, not after: two cards with the same
                       number are two cards a returning questionnaire cannot
                       choose between. */}
+                  {/* Why the permanent delete is not on offer. Quiet, and
+                      only once the archive is open. */}
+                  {c.purge_blocker && (
+                    <span className="text-xs text-muted">
+                      {PURGE_BLOCKER[c.purge_blocker] ?? "לא ניתן למחוק סופית."}
+                    </span>
+                  )}
                   {c.number_taken && (
                     <span className="text-xs font-semibold text-warning">
                       יש כבר לקוח פעיל עם אותו מספר זהות. אחרי ההחזרה יהיו שני
@@ -180,7 +194,8 @@ function DeletedClients({
                     </span>
                   )}
                 </div>
-                <Button
+                <div className="flex shrink-0 flex-wrap items-center gap-1">
+                  <Button
                   variant="secondary"
                   disabled={busy !== null}
                   onClick={async () => {
@@ -198,6 +213,30 @@ function DeletedClients({
                 >
                   {busy === c.id ? "מחזיר..." : "החזר לרשימה"}
                 </Button>
+
+                  {/* Offered only where it can succeed. A button that always
+                      answers "this client has invoices" is a button that
+                      teaches people to ignore the screen. */}
+                  {c.purge_blocker === null && (
+                    <DeleteButton
+                      small
+                      label="מחק סופית"
+                      what={c.name}
+                      question={`למחוק סופית את ${c.name}?`}
+                      confirmLabel="מחק סופית"
+                      busyLabel="מוחק..."
+                      typeToConfirm={c.name}
+                      consequence={
+                        "הכרטיס, השאלונים והקבצים שלו יימחקו מהמסד. " +
+                        "זו הפעולה היחידה כאן שאי אפשר לבטל — אחריה אין מאיפה להחזיר."
+                      }
+                      onDelete={async () => {
+                        await purgeClient(c.id);
+                        await onRestored();
+                      }}
+                    />
+                  )}
+                </div>
               </li>
             ))}
           </ul>

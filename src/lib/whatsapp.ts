@@ -87,6 +87,9 @@ export function intakeMessage(input: {
  * send to, which is better than nothing when the client card has no phone.
  */
 export function whatsAppLink(number: string | null, message: string): string {
-  const text = encodeURIComponent(message);
-  return number ? `https://wa.me/${number}?text=${text}` : `https://wa.me/?text=${text}`;
+  // An empty message is a real case -- opening the chat with this client and
+  // writing it yourself -- and `?text=` with nothing after it is a query
+  // string that says nothing.
+  const text = message ? `?text=${encodeURIComponent(message)}` : "";
+  return number ? `https://wa.me/${number}${text}` : `https://wa.me/${text}`;
 }
