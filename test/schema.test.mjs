@@ -1958,6 +1958,23 @@ try {
 }
 check("nor remove themselves", lastOwnerRemoved.includes("LAST_OWNER"), true);
 
+// Suspending is the third way out of a seat, and the quietest: the role still
+// reads "owner" on the card while has_org_role, which counts only active
+// members, stops answering yes. A firm locked that way looks fine in settings
+// and works nowhere.
+let lastOwnerSuspended = "";
+try {
+  await asUser(UID_A, async () => {
+    await db.query(`
+      update public.org_members set status = 'suspended'
+      where org_id = '${orgA}' and user_id = '${UID_A}'
+    `);
+  });
+} catch (e) {
+  lastOwnerSuspended = e.message;
+}
+check("nor suspend themselves", lastOwnerSuspended.includes("LAST_OWNER"), true);
+
 // With a second owner in place both become ordinary changes: the rule is
 // about the firm keeping an owner, not about an owner being permanent.
 await db.exec(`
