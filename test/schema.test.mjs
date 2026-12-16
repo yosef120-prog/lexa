@@ -1228,12 +1228,43 @@ const invoiceId = await asUser(UID_A, async () => {
 
 const invoice = await asUser(UID_A, async () =>
   (await db.query(`
-    select number, status::text, subtotal::text, vat::text, total::text
+    select number, status::text, vat_rate::text, subtotal::text, vat::text, total::text
     from public.invoices where id = '${invoiceId}'
   `)).rows[0],
 );
 check("the firm's first demand is numbered 1", invoice.number, 1);
 check("it starts as a draft", invoice.status, "draft");
+check("and it carries the firm's own VAT rate", invoice.vat_rate, "18.00");
+
+// The rate is the firm's, not the function's. Moving it moves what the NEXT
+// demand is issued at and leaves every issued one alone -- a document cannot
+// change its own arithmetic after it has gone out.
+await asUser(UID_A, async () => {
+  await db.query(`update public.organizations set vat_rate = 17 where id = '${orgA}'`);
+  await db.query(`
+    insert into public.time_entries (org_id, matter_id, user_id, started_at, minutes, description, rate)
+    values ('${orgA}', '${matterA2Id}', '${UID_A}', now() - interval '1 hour', 60, 'המשך טיפול', 600)
+  `);
+});
+// Two statements, not one: a function in a WHERE clause is evaluated against
+// the scan's own snapshot, so the row it inserts is not there to be found.
+const secondDemand = await asUser(UID_A, async () => {
+  const made = await db.query(
+    `select public.create_invoice_from_unbilled('${matterA2Id}') as id`,
+  );
+  return (await db.query(`
+    select vat_rate::text, subtotal::text, vat::text
+    from public.invoices where id = '${made.rows[0].id}'
+  `)).rows[0];
+});
+check("a new demand follows the firm's rate", secondDemand.vat_rate, "17.00");
+check("and charges it", secondDemand.vat, (Number(secondDemand.subtotal) * 0.17).toFixed(2));
+check("the demand already issued keeps its own", await asUser(UID_A, async () =>
+  (await db.query(`select vat_rate::text from public.invoices where id = '${invoiceId}'`)).rows[0].vat_rate,
+), "18.00");
+await asUser(UID_A, async () => {
+  await db.query(`update public.organizations set vat_rate = 18 where id = '${orgA}'`);
+});
 
 // Tied to the lines rather than to arithmetic written here: a total that
 // disagrees with what it is made of is the bug worth catching, and hard-coded

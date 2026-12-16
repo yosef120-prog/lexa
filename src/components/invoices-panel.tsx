@@ -50,7 +50,7 @@ export function InvoicesPanel({
     setBusy(true);
     setError(null);
     try {
-      await createInvoiceFromUnbilled(matterId, 18);
+      await createInvoiceFromUnbilled(matterId);
       onChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -107,6 +107,7 @@ function InvoiceRow({ invoice, onChanged }: { invoice: Invoice; onChanged: () =>
   const [lines, setLines] = useState<InvoiceLine[] | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -183,8 +184,8 @@ function InvoiceRow({ invoice, onChanged }: { invoice: Invoice; onChanged: () =>
                   סמן כשולמה
                 </Small>
               )}
-              {invoice.status !== "paid" && (
-                <Small onClick={() => act(() => cancelInvoice(invoice.id))} disabled={busy} danger>
+              {invoice.status !== "paid" && !cancelling && (
+                <Small onClick={() => setCancelling(true)} disabled={busy} danger>
                   בטל ושחרר שעות
                 </Small>
               )}
@@ -193,6 +194,39 @@ function InvoiceRow({ invoice, onChanged }: { invoice: Invoice; onChanged: () =>
                   {invoice.external_invoice_id ? "ערוך קישור לחשבונית" : "קשר לחשבונית מס"}
                 </Small>
               )}
+            </div>
+          )}
+
+          {/* A second press, because the first one undid a demand that may
+              already be with the client. What survives the cancellation is
+              worth saying before it happens, not after: the hours come back
+              and can be billed again, and the number does not. A document
+              that was sent keeps its number whatever happens to it, so the
+              next demand carries the following one and the run has a gap. */}
+          {cancelling && (
+            <div className="flex flex-col gap-2 rounded-md bg-danger/10 p-2.5">
+              <p className="text-xs text-ink-soft">
+                הדרישה תבוטל, והשעות שבתוכה יחזרו להיות לא מחויבות — אפשר
+                יהיה לחייב אותן שוב. מספר הדרישה נשרף: הבאה תקבל את המספר
+                העוקב, ו-#{invoice.number} יישאר מבוטל ברשימה.
+              </p>
+              <div className="flex gap-2">
+                <Small
+                  onClick={() =>
+                    act(async () => {
+                      await cancelInvoice(invoice.id);
+                      setCancelling(false);
+                    })
+                  }
+                  disabled={busy}
+                  danger
+                >
+                  {busy ? "מבטל..." : "כן, בטל את הדרישה"}
+                </Small>
+                <Small onClick={() => setCancelling(false)} disabled={busy}>
+                  השאר אותה
+                </Small>
+              </div>
             </div>
           )}
 

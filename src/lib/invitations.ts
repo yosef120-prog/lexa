@@ -169,12 +169,12 @@ export async function removeMember(userId: string): Promise<void> {
   if (error) throw new Error(explainMember(error));
 }
 
-export type Firm = { id: string; name: string; logo_path: string | null };
+export type Firm = { id: string; name: string; logo_path: string | null; vat_rate: number };
 
 export async function getFirm(): Promise<Firm | null> {
   const { data, error } = await supabase
     .from("organizations")
-    .select("id, name, logo_path")
+    .select("id, name, logo_path, vat_rate")
     .limit(1)
     .maybeSingle();
   if (error) throw new Error(describeDbError(error));
@@ -185,6 +185,20 @@ export async function renameFirm(id: string, name: string): Promise<void> {
   const { error } = await supabase
     .from("organizations")
     .update({ name: name.trim() })
+    .eq("id", id);
+  if (error) throw new Error(describeDbError(error));
+}
+
+/**
+ * The rate new payment demands are issued at.
+ *
+ * Owner-only, enforced by organizations_owner_update rather than by this
+ * function. Invoices already issued keep the rate they were issued at.
+ */
+export async function setVatRate(id: string, rate: number): Promise<void> {
+  const { error } = await supabase
+    .from("organizations")
+    .update({ vat_rate: rate })
     .eq("id", id);
   if (error) throw new Error(describeDbError(error));
 }

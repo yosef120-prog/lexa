@@ -21,6 +21,7 @@ import {
   ROLE_EXPLAINS,
   ROLE_LABEL,
   setMemberRole,
+  setVatRate,
   uploadLogo,
   type Firm,
   type Invitation,
@@ -120,6 +121,15 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
               await refreshMembership();
             }}
           />
+        </Section>
+      )}
+
+      {firm && isOwner && (
+        <Section
+          title="מע״מ"
+          hint="השיעור שדרישות תשלום חדשות ייצאו לפיו."
+        >
+          <VatRate firm={firm} onChanged={reload} />
         </Section>
       )}
 
@@ -292,6 +302,64 @@ function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * The rate new payment demands are issued at.
+ *
+ * Separate from the firm's identity on purpose: the logo and the name are
+ * what a client sees, this is what the arithmetic uses. An invoice already
+ * issued keeps the rate it was issued at and does not follow a change here,
+ * which is said on the screen rather than left to be discovered.
+ */
+function VatRate({ firm, onChanged }: { firm: Firm; onChanged: () => Promise<void> }) {
+  const [rate, setRate] = useState(String(firm.vat_rate));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const n = Number(rate);
+  const valid = rate.trim() !== "" && Number.isFinite(n) && n >= 0 && n <= 100;
+  const changed = valid && n !== Number(firm.vat_rate);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await setVatRate(firm.id, n);
+      await onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <form onSubmit={save} className="flex flex-col gap-2">
+        <Field
+          label="שיעור מע״מ (%)"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          max={100}
+          step="0.01"
+          value={rate}
+          onChange={(e) => setRate(e.target.value)}
+          hint="דרישות תשלום שכבר הופקו שומרות על השיעור שבו יצאו, ולא משתנות."
+          required
+        />
+        {!valid && rate.trim() !== "" && (
+          <span className="text-xs text-danger">מספר בין 0 ל-100.</span>
+        )}
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <Button type="submit" disabled={busy || !changed} className="self-start">
+          {busy ? "שומר..." : "שמור"}
+        </Button>
+      </form>
+    </Card>
   );
 }
 

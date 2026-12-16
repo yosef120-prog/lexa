@@ -71,13 +71,11 @@ function explain(error: { message: string }): string {
   return named ? ASSEMBLY_TROUBLE[named] : describeDbError(error as Error);
 }
 
-export async function createInvoiceFromUnbilled(
-  matterId: string,
-  vatRate: number,
-): Promise<string> {
+export async function createInvoiceFromUnbilled(matterId: string): Promise<string> {
+  // No rate passed: the function reads the firm's own, so the number the
+  // demand is issued at is decided in one place and in the same transaction.
   const { data, error } = await supabase.rpc("create_invoice_from_unbilled", {
     p_matter_id: matterId,
-    p_vat_rate: vatRate,
   });
   if (error) throw new Error(explain(error));
   return data as string;
