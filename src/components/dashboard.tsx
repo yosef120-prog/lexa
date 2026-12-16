@@ -338,7 +338,7 @@ function Money({
 }) {
   return (
     <div
-      className={`flex flex-col rounded-xl p-4 shadow-card ${
+      className={`flex flex-col items-center rounded-xl p-4 text-center shadow-card ${
         dark ? "bg-sidebar text-white" : "border border-rule/70 bg-surface"
       }`}
     >
