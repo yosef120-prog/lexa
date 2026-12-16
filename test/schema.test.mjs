@@ -1660,6 +1660,29 @@ const foreignIntact = await asUser(UID_B, async () =>
 );
 check("the other firm still has its own wording", foreignIntact, "שאלה זרה");
 
+// The form itself, not only its questions. Renaming is how a firm makes a
+// seeded questionnaire its own, so it must stop at the firm's own boundary.
+const foreignForm = await asUser(UID_B, async () =>
+  (await db.query(`select form_id from public.intake_questions where id = '${foreignQuestion}'`))
+    .rows[0].form_id,
+);
+const formEdits = await asUser(UID_A, async () => {
+  const seen = (await db.query(`
+    select count(*)::int as n from public.intake_forms where id = '${foreignForm}'
+  `)).rows[0].n;
+  const renamed = (await db.query(`
+    update public.intake_forms set name = 'נגעתי בשאלון של אחר', intro = 'וגם בפתיח'
+    where id = '${foreignForm}' returning id
+  `)).rowCount;
+  return { seen, renamed };
+});
+check("another firm's form is invisible", formEdits.seen, 0);
+check("and cannot be renamed", formEdits.renamed, 0);
+const formIntact = await asUser(UID_B, async () =>
+  (await db.query(`select name from public.intake_forms where id = '${foreignForm}'`)).rows[0].name,
+);
+check("the other firm keeps its form's name", formIntact, "של משרד אחר");
+
 const answersAfterSmuggle = await asUser(UID_A, async () =>
   (await db.query(`select count(*)::int as n from public.intake_answers`)).rows[0].n,
 );

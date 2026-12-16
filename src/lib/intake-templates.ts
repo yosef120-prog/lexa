@@ -79,16 +79,14 @@ const APARTMENT_SALE: Template = {
           +         "2. להזמין ולקבל מסמכים הרלוונטיים לדירה מכל רשות או גוף, לרבות נסח טאבו, דוחות עיון, אישורי עירייה, ארנונה ומים.\n"
           +         "3. לפנות לרשויות המס, לרשות מקרקעי ישראל, לעירייה ולוועדה המקומית לתכנון ובנייה בכל עניין הנוגע לדירה.\n"
           +         "\n"
-          +         "ידוע לי כי ייפוי כוח זה ניתן לצורך הטיפול האמור בלבד, וכי אוכל לבטלו בהודעה בכתב.\n", required: true },
+          +         "ידוע לי כי ייפוי כוח זה ניתן לצורך הטיפול האמור בלבד, וכי אוכל לבטלו בהודעה בכתב.", required: true },
     { type: "consent", label: "שכר טרחה ולוח תשלומים",
       body:
-        "שכר טרחה: ___% משווי העסקה, בתוספת מע״מ כדין.\n"
+        "שכר טרחה: ______% משווי העסקה, בתוספת מע״מ כדין.\n"
           + "\n"
           + "לוח התשלומים:\n"
-          + "___% + מע״מ במעמד אישור מסמך זה.\n"
-          + "___% + מע״מ במעמד החתימה על הסכם המכר\n"
-          + "\n"
-          + "⚠️ למילוי על ידי המשרד לפני שליחת השאלון ללקוח.",
+          + "______% בתוספת מע״מ במעמד אישור מסמך זה.\n"
+          + "______% בתוספת מע״מ במעמד החתימה על הסכם המכר",
       required: true },
     { type: "consent", label: "אישור והצהרה", body:"אני מאשר/ת שהפרטים שמסרתי נכונים ומלאים, ומסכים/ה לשימוש בהם לצורך הטיפול בפנייתי.", required: true },
     { type: "text", label: "גוש", help: "מופיע בראש נסח הטאבו שצירפת", required: false },
@@ -120,7 +118,7 @@ const APARTMENT_SALE: Template = {
           +         " * אנו מסכימים בזה במפורש כי באי כוחנו הנ\"ל יחתמו על כל מסמך בשמנו ובשם הצד השני לעסקה.\n"
           +         "\n"
           +         "ולראיה באנו על החתום ביום [dd/mm/yyyy]\n"
-          +         "[שם הלקוחות]\n", required: false },
+          +         "[שם הלקוחות]", required: false },
     { type: "signature", label: "חתימה", required: true },
   ],
 };
@@ -146,8 +144,8 @@ const FIRST_MEETING: Template = {
 };
 
 /**
- * Order matters. A new firm is seeded from this list, and the first entry
- * becomes the one the client card offers first, so the general questionnaire
- * leads and the specialised one follows.
+ * Order matters. A new firm is seeded in this order, and the client card lists
+ * forms oldest first, so the general questionnaire sits at the top of the list
+ * a lawyer picks from and the specialised one follows.
  */
 export const TEMPLATES: Template[] = [FIRST_MEETING, APARTMENT_SALE];

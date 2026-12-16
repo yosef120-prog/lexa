@@ -757,9 +757,22 @@ export async function buildFormFromTemplate(
   } catch (e) {
     // Dozens of calls, any of which can fail. A half-written form is worse
     // than none: the builder hides a template once a form carries its name,
-    // so the firm would be left unable to make the real thing. Take it away
-    // and let the caller decide what to say.
-    await supabase.from("intake_forms").delete().eq("id", formId);
+    // so the firm would be left unable to make the real thing.
+    //
+    // Soft, not hard. There is no delete grant on intake_forms, so a delete
+    // here would match nothing and report no error -- the broken form would
+    // survive the cleanup meant to remove it. Setting deleted_at is an
+    // update, which the firm may do, and the read policy hides the row.
+    const { error } = await supabase
+      .from("intake_forms")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", formId);
+    if (error) {
+      throw new Error(
+        `${e instanceof Error ? e.message : String(e)} ` +
+          `(ונשאר שאלון חלקי בשם "${template.name}" — אפשר למחוק אותו ידנית)`,
+      );
+    }
     throw e;
   }
 }
