@@ -370,7 +370,7 @@ function Small({
   return (
     <button
       type="button"
-      className={`rounded px-2 py-1 text-xs font-semibold disabled:opacity-50 ${
+      className={`flex min-h-11 items-center justify-center rounded px-2.5 text-xs font-semibold disabled:opacity-50 ${
         danger ? "text-danger hover:bg-danger/10" : "text-brand hover:bg-brand/10"
       }`}
       {...rest}
