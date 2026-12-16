@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth";
 import {
   addQuestion,
+  buildFormFromTemplate,
   CLIENT_FIELD_LABEL,
-  createForm,
   leadReadiness,
   listForms,
   listQuestions,
@@ -73,57 +73,7 @@ export function IntakeBuilder() {
     setBusy(true);
     setError(null);
     try {
-      const formId = await createForm(membership.org_id, template.name, template.intro);
-      // Every form is born with its identity-number question. A template that
-      // asks for the number too uses that one, in its own place, rather than
-      // asking twice.
-      const [born] = await listQuestions(formId);
-
-      // Two passes: a condition points at a question that has no id until the
-      // first pass has created it.
-      const created: string[] = [];
-      for (const [i, q] of template.questions.entries()) {
-        if (q.fills === "national_id" && born) {
-          created.push(born.id);
-          continue;
-        }
-        created.push(
-          await addQuestion({
-            org_id: membership.org_id,
-            form_id: formId,
-            position: i + 1,
-            type: q.type,
-            label: q.label,
-            help: q.help,
-            body: q.body,
-            required: q.required,
-            options: q.options ?? [],
-            fills: q.fills ?? null,
-          }),
-        );
-      }
-      if (born && template.questions.some((q) => q.fills === "national_id")) {
-        await reorderQuestions(
-          formId,
-          created.map((id) => ({ id }) as IntakeQuestion),
-        );
-      }
-      for (const [i, q] of template.questions.entries()) {
-        if (!q.dependsOn) continue;
-        await updateQuestion(created[i], {
-          type: q.type,
-          label: q.label,
-          help: q.help ?? "",
-          body: q.body ?? "",
-          required: q.required,
-          options: q.options ?? [],
-          depends_on_question_id: created[q.dependsOn - 1],
-          depends_on_value: q.dependsValue ?? null,
-          fills: q.fills ?? null,
-        });
-      }
-
-      setSelected(formId);
+      setSelected(await buildFormFromTemplate(membership.org_id, template));
       await reload();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

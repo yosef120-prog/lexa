@@ -1632,6 +1632,34 @@ try {
 }
 check("a question from another firm is refused", smuggled.includes("UNKNOWN_QUESTION"), true);
 
+// Two firms seeded from the same template hold two sets of rows. Editing is
+// the point of seeding, so the thing worth proving is that an edit cannot
+// cross: firm B must not be able to reword, reorder or delete firm A's
+// question, nor even see it.
+const foreignEdits = await asUser(UID_A, async () => {
+  const seen = (await db.query(`
+    select count(*)::int as n from public.intake_questions where id = '${foreignQuestion}'
+  `)).rows[0].n;
+  const reworded = (await db.query(`
+    update public.intake_questions set label = 'נגעתי בשאלה של אחר'
+    where id = '${foreignQuestion}' returning id
+  `)).rowCount;
+  const removed = (await db.query(`
+    delete from public.intake_questions where id = '${foreignQuestion}' returning id
+  `)).rowCount;
+  return { seen, reworded, removed };
+});
+check("another firm's question is invisible", foreignEdits.seen, 0);
+check("rewording it changes nothing", foreignEdits.reworded, 0);
+check("nor can it be deleted", foreignEdits.removed, 0);
+
+// And it is genuinely untouched, not merely reported as such.
+const foreignIntact = await asUser(UID_B, async () =>
+  (await db.query(`select label from public.intake_questions where id = '${foreignQuestion}'`))
+    .rows[0].label,
+);
+check("the other firm still has its own wording", foreignIntact, "שאלה זרה");
+
 const answersAfterSmuggle = await asUser(UID_A, async () =>
   (await db.query(`select count(*)::int as n from public.intake_answers`)).rows[0].n,
 );

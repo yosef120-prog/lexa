@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { seedStarterForms } from "@/lib/intake";
 import { useAuth } from "@/lib/auth";
 import { EntryFrame } from "@/components/entry-frame";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
@@ -15,14 +16,16 @@ export function CreateFirmScreen() {
   const { refreshMembership, signOut } = useAuth();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<"idle" | "firm" | "forms">("idle");
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setStage("firm");
     setError(null);
 
-    const { error } = await supabase.rpc("create_organization", { org_name: name });
+    const { data, error } = await supabase.rpc("create_organization", { org_name: name });
 
     if (error) {
       setError(
@@ -31,8 +34,16 @@ export function CreateFirmScreen() {
           : `לא הצלחנו ליצור את המשרד: ${error.message}`,
       );
       setBusy(false);
+      setStage("idle");
       return;
     }
+
+    // The firm exists from here on, so nothing below may keep the owner out of
+    // it. The questionnaires are a head start, not a condition: whatever
+    // happens to them, the next line lets him in, and the builder's template
+    // buttons put back anything that did not make it.
+    setStage("forms");
+    await seedStarterForms(data as string);
 
     await refreshMembership();
   }
@@ -59,7 +70,7 @@ export function CreateFirmScreen() {
           />
           {error && <ErrorNote>{error}</ErrorNote>}
           <Button type="submit" disabled={busy} className="mt-1">
-            {busy ? "מקים..." : "הקם משרד"}
+            {stage === "forms" ? "מכין את השאלונים..." : busy ? "מקים..." : "הקם משרד"}
           </Button>
         </form>
       </Card>

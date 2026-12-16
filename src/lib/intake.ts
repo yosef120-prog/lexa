@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { TEMPLATES, type Template } from "@/lib/intake-templates";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { describeDbError } from "@/lib/errors";
 
@@ -684,4 +685,104 @@ export async function listOutstandingDocuments(): Promise<OutstandingIntake[]> {
     // A partial intake with nothing outstanding is a contradiction the firm
     // cannot act on, so it is not shown as work.
     .filter((i) => i.documents.length > 0);
+}
+
+// -------------------------------------------------- a template becomes a form
+
+/**
+ * Write a template into a firm as a form of its own.
+ *
+ * The rows it creates belong to that firm and to nobody else, so what the firm
+ * does to them afterwards -- rewording, reordering, deleting -- stays inside
+ * it. Two firms seeded from the same template drift apart the moment either
+ * one edits.
+ *
+ * Three passes, because the shape forces it: a question cannot point at a
+ * condition that has no id yet, and the identity-number question is already
+ * in the form before the template's own questions arrive.
+ */
+export async function buildFormFromTemplate(
+  orgId: string,
+  template: Template,
+): Promise<string> {
+  const formId = await createForm(orgId, template.name, template.intro);
+  try {
+    // Every form is born with its identity-number question. A template that
+    // asks for the number too uses that one, in its own place, rather than
+    // asking twice.
+    const [born] = await listQuestions(formId);
+
+    const created: string[] = [];
+    for (const [i, q] of template.questions.entries()) {
+      if (q.fills === "national_id" && born) {
+        created.push(born.id);
+        continue;
+      }
+      created.push(
+        await addQuestion({
+          org_id: orgId,
+          form_id: formId,
+          position: i + 1,
+          type: q.type,
+          label: q.label,
+          help: q.help,
+          body: q.body,
+          required: q.required,
+          options: q.options ?? [],
+          fills: q.fills ?? null,
+        }),
+      );
+    }
+    if (born && template.questions.some((q) => q.fills === "national_id")) {
+      await reorderQuestions(
+        formId,
+        created.map((id) => ({ id }) as IntakeQuestion),
+      );
+    }
+    for (const [i, q] of template.questions.entries()) {
+      if (!q.dependsOn) continue;
+      await updateQuestion(created[i], {
+        type: q.type,
+        label: q.label,
+        help: q.help ?? "",
+        body: q.body ?? "",
+        required: q.required,
+        options: q.options ?? [],
+        depends_on_question_id: created[q.dependsOn - 1],
+        depends_on_value: q.dependsValue ?? null,
+        fills: q.fills ?? null,
+      });
+    }
+    return formId;
+  } catch (e) {
+    // Dozens of calls, any of which can fail. A half-written form is worse
+    // than none: the builder hides a template once a form carries its name,
+    // so the firm would be left unable to make the real thing. Take it away
+    // and let the caller decide what to say.
+    await supabase.from("intake_forms").delete().eq("id", formId);
+    throw e;
+  }
+}
+
+/**
+ * What a brand-new firm starts with.
+ *
+ * Seeded rather than left empty, so the first client link can go out the same
+ * day. Each form is the firm's own copy from the first second.
+ *
+ * Returns how many were written. A template that fails is skipped rather than
+ * taking the others down with it -- a firm with one questionnaire is still a
+ * working firm, and the builder can add the rest with one click.
+ */
+export async function seedStarterForms(orgId: string): Promise<number> {
+  let made = 0;
+  for (const template of TEMPLATES) {
+    try {
+      await buildFormFromTemplate(orgId, template);
+      made += 1;
+    } catch {
+      // Deliberately swallowed: see above.
+    }
+  }
+  return made;
 }
