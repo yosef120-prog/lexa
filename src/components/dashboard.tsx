@@ -293,8 +293,8 @@ function Tile({
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col rounded-xl border border-rule/70 bg-surface p-4 text-start
-                 shadow-card transition-colors hover:border-brand/40 hover:bg-ground"
+      className="flex flex-col items-center rounded-xl border border-rule/70 bg-surface p-4
+                 text-center shadow-card transition-colors hover:border-brand/40 hover:bg-ground"
     >
       <span
         aria-hidden
