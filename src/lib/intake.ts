@@ -715,6 +715,29 @@ export async function buildFormFromTemplate(
     const created: string[] = [];
     for (const [i, q] of template.questions.entries()) {
       if (q.fills === "national_id" && born) {
+        // The template owns whatever it states, and nothing more. A field it
+        // leaves out keeps what the form was born with -- which is how the
+        // default explanation of the check digit and passports survives a
+        // template that says nothing about it. Reusing the row silently, as
+        // this once did, meant a template could reword the identity question
+        // and be ignored.
+        const reworded = q.label !== born.label;
+        const rehelped = q.help !== undefined && q.help !== born.help;
+        if (reworded || rehelped) {
+          await updateQuestion(born.id, {
+            type: born.type,
+            label: q.label,
+            help: q.help ?? born.help ?? "",
+            body: "",
+            // Forced by the database on this question either way; sent so the
+            // update carries the row's real state rather than a guess.
+            required: true,
+            options: [],
+            depends_on_question_id: null,
+            depends_on_value: null,
+            fills: "national_id",
+          });
+        }
         created.push(born.id);
         continue;
       }

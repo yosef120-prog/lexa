@@ -1683,6 +1683,49 @@ const formIntact = await asUser(UID_B, async () =>
 );
 check("the other firm keeps its form's name", formIntact, "של משרד אחר");
 
+// Seeding a template reuses the identity question the form was born with, and
+// rewords it when the template says something different. If the triggers
+// refused that update the whole seed would unwind, and a brand-new firm would
+// open with no questionnaires at all -- so prove the update is allowed, and
+// that the guarantees around it still hold afterwards.
+const bornId = await asUser(UID_A, async () => {
+  const f = (await db.query(`
+    insert into public.intake_forms (org_id, name) values ('${orgA}', 'שאלון מתבנית') returning id
+  `)).rows[0].id;
+  return (await db.query(`
+    select id from public.intake_questions
+    where form_id = '${f}' and fills = 'national_id'
+  `)).rows[0].id;
+});
+check("a new form is born with the identity question", Boolean(bornId), true);
+
+const reworded = await asUser(UID_A, async () => {
+  await db.query(`
+    update public.intake_questions
+    set label = 'תעודת זהות או דרכון', help = 'כפי שהתבנית מנסחת'
+    where id = '${bornId}'
+  `);
+  return (await db.query(`
+    select label, help, required, depends_on_question_id as parent, fills
+    from public.intake_questions where id = '${bornId}'
+  `)).rows[0];
+});
+check("a template may reword it", reworded.label, "תעודת זהות או דרכון");
+check("and rewrite its help", reworded.help, "כפי שהתבנית מנסחת");
+check("it stays required", reworded.required, true);
+check("it stays unconditional", reworded.parent, null);
+check("and it is still the identity question", reworded.fills, "national_id");
+
+let stillGuarded = "";
+try {
+  await asUser(UID_A, async () => {
+    await db.query(`update public.intake_questions set fills = null where id = '${bornId}'`);
+  });
+} catch (e) {
+  stillGuarded = e.message;
+}
+check("rewording does not unlock it", stillGuarded.includes("ID_QUESTION_REQUIRED"), true);
+
 const answersAfterSmuggle = await asUser(UID_A, async () =>
   (await db.query(`select count(*)::int as n from public.intake_answers`)).rows[0].n,
 );
